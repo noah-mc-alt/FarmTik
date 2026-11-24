@@ -1,6 +1,6 @@
 # FarmTik – Release Checkliste
 
-Gültig für den Stand von `feature/testing` (Basis `c674547`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
+Gültig für den Stand von `feature/testing` (Basis `f1d5193`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
 
 ## 1. Stand und Sauberkeit
 
@@ -57,7 +57,23 @@ Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein.
 
 **Wichtig:** Die echte Expansion-/GoalManager-Implementierung liegt zum Stand `c674547` noch nicht in `src/`. Die Tests prüfen die Vertragssemantik gegen einen testseitigen Referenz-Harness. Nach Lieferung des echten Moduls ist der Harness auf dieses Modul umzustellen und die Abnahme erneut zu fahren; erst dann gelten die Punkte 6.1–6.6 als integriert verifiziert. `rewardCredits` sind nicht Teil des öffentlichen `ExpansionSnapshot` und werden über den `onReward`-Hook des Harness beobachtet.
 
-## 7. Freigabe
+## 7. Hofgröße und Dächer (Abnahme)
+
+Plan-Konstante: `tests/yard/yardPlan.test.ts` (Hofgrenze x=10..112, z=-42..2; Gebäude, Silos, Maschinen, Heuballen, Ausbaufelder). Dachprüfung: `tests/integration/roof.test.ts` gegen `tools/build_farm_models.py` und `public/models/farm.glb`.
+
+| Nr. | Abnahmepunkt | automatisiert |
+| --- | --- | --- |
+| 7.1 | Alle Anker liegen in x10..112 / z-42..2; Grundrisse der bestehenden Bauten vollständig in der Fläche | ja |
+| 7.2 | Keine zwei Gebäude-/Silo-Rechtecke überlappen sich | ja |
+| 7.3 | Kein Bau schneidet ein Feld (Felder ab z=14, 40x30, auch Ausbaufelder) | ja |
+| 7.4 | Dach: First über Traufe, linke/rechte Neigung entgegengesetzt, Dach und First decken beide Giebelenden ab | ja (Quelltext + GLB) |
+| 7.5 | Physische Neigung der Dachhälften zum First (nicht zur Traufe) | ja (GLB-Quaternions: linke Innenkante steigt, rechte Innenkante steigt) |
+
+**Bekannte Abweichung:** Das östliche Erweiterungssilo bei x=112 ragt mit radius 2,4 um 2,4 Einheiten über die Flächengrenze hinaus. Der Anker liegt auf der Grenze; die Grundfläche nicht. Der Test dokumentiert den Überstand, markiert ihn aber nicht als behoben.
+
+Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein. Die Hofplan-Konstante ist nach der Integration über `DEFAULT_YARD_PLAN` mit dem echten Modul verdrahtet; `videoLook.ts` und `registerModules.ts` lesen denselben Plan.
+
+## 8. Freigabe
 
 - [ ] Die Schritte 2.1–2.5 sind im Log des Release-Threads mit Kommando und Ausgabe belegt.
 - [ ] Bekannte Limitationen sind im Release-Thread genannt.

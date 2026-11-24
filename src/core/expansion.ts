@@ -57,7 +57,7 @@ export const DEFAULT_EXPANSION_GOALS: GoalDefinition[] = [
       name: 'Bunkersilo 2',
       crop: 'wheat',
       capacity: 200,
-      position: { x: -30, y: 0, z: -14 },
+      position: { x: 106, y: 0, z: -16 },
     } satisfies SiloExpansionPlan,
   },
   {
@@ -86,7 +86,7 @@ export const DEFAULT_EXPANSION_GOALS: GoalDefinition[] = [
       name: 'Bunkersilo 3',
       crop: 'corn',
       capacity: 250,
-      position: { x: -40, y: 0, z: -14 },
+      position: { x: 112, y: 0, z: -16 },
     } satisfies SiloExpansionPlan,
   },
   {

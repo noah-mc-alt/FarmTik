@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { FieldSnapshot, GameSnapshot, Vec3 } from '../types';
 import type { FarmModels } from './blenderModels';
 import { fieldSignature, insideAnyField } from './fieldClearance';
+import { DEFAULT_YARD_PLAN } from '../world/types';
 import {
   cowTexture,
   cropTexture,
@@ -41,21 +42,46 @@ const TEXTURE_COLORS: Record<number, 'road' | 'roof' | 'silo' | 'wall' | 'soil'>
   0x4a3524: 'soil',
 };
 
-/** Deliberate, collision-free yard plan: house - barn - cattle shed in a row. */
+/**
+ * Visible yard placement, derived from the single shared yard plan. The same
+ * metres drive the procedural fallback, the Blender models and the QA tests.
+ */
+const plan = DEFAULT_YARD_PLAN;
+const footprint = (id: string): { x: number; z: number } => {
+  const entry = plan.footprints.find((item) => item.id === id);
+  if (!entry) throw new Error(`Yard footprint ${id} fehlt`);
+  return { x: entry.x, z: entry.z };
+};
 const YARD = {
-  apron: { x: 46, z: -13, width: 54, depth: 28 },
-  house: { x: 25, z: -22 },
-  barn: { x: 42, z: -22 },
-  cowBarn: { x: 61, z: -22 },
-  silos: [{ x: 26, z: -9 }, { x: 33, z: -9 }],
-  bunker: { x: 48, z: -8 },
-  windmill: { x: 71, z: -14 },
-  truck: { x: 18, z: -7 },
-  chopper: { x: 53, z: -2 },
-  hauler: { x: 62, z: -2 },
-  cows: [{ x: 55, z: -8 }, { x: 58, z: -8 }, { x: 61, z: -8 }, { x: 64, z: -8 }],
-  hay: [{ x: 36, z: -12 }, { x: 38, z: -12 }, { x: 40, z: -12 }],
-  flowers: [{ x: 21, z: -9 }, { x: 26, z: -26 }, { x: 55, z: -10 }, { x: 68, z: -12 }],
+  apron: {
+    x: (plan.bounds.minX + plan.bounds.maxX) / 2,
+    z: (plan.bounds.minZ + plan.bounds.maxZ) / 2,
+    width: plan.bounds.maxX - plan.bounds.minX,
+    depth: plan.bounds.maxZ - plan.bounds.minZ,
+  },
+  house: footprint('house'),
+  barn: footprint('barn'),
+  cowBarn: footprint('cowBarn'),
+  silos: [footprint('siloWest'), footprint('siloEast')],
+  bunker: footprint('bunker'),
+  windmill: footprint('windmill'),
+  truck: footprint('yardTractor'),
+  chopper: footprint('chopper'),
+  hauler: footprint('hauler'),
+  cows: Array.from({ length: 4 }, (_, index) => ({
+    x: plan.pasture.minX + 3 + index * 3,
+    z: (plan.pasture.minZ + plan.pasture.maxZ) / 2,
+  })),
+  hay: [-2, 0, 2].map((offset) => ({
+    x: footprint('hayBales').x + offset,
+    z: footprint('hayBales').z,
+  })),
+  flowers: [
+    { x: footprint('house').x + 7, z: footprint('house').z + 6 },
+    { x: footprint('house').x + 3, z: footprint('house').z - 7 },
+    { x: footprint('cowBarn').x + 11, z: footprint('cowBarn').z + 8 },
+    { x: footprint('barn').x - 11, z: footprint('barn').z + 8 },
+  ],
 };
 
 function box(
@@ -182,11 +208,28 @@ export function createVideoLook(
   const ay = groundHeight(ax, az);
   box(layer, yardMaterial, [ax, ay + 0.02, az], [aw, 0.06, ad], geometry, false);
   const dirtPatches: Array<[number, number, number, number]> = [
-    [26, -17, 17, 13], [42, -17, 19, 13], [60, -17, 21, 13], [48, -5, 20, 11],
+    [footprint('house').x, footprint('house').z, 14, 12],
+    [footprint('cowBarn').x, footprint('cowBarn').z, 20, 14],
+    [footprint('barn').x, footprint('barn').z, 21, 15],
+    [footprint('bunker').x, footprint('bunker').z, 20, 12],
+    [(plan.pasture.minX + plan.pasture.maxX) / 2,
+      (plan.pasture.minZ + plan.pasture.maxZ) / 2,
+      plan.pasture.maxX - plan.pasture.minX, plan.pasture.maxZ - plan.pasture.minZ],
   ];
   for (const [px, pz, pw, pd] of dirtPatches) {
     box(layer, soilMaterial, [px, groundHeight(px, pz) + 0.045, pz],
       [pw, 0.03, pd], geometry, false);
+  }
+
+  // Internal yard roads: one cross road plus a driveway to each building.
+  const yardRoads: Array<[number, number, number, number]> = [
+    [(plan.crossRoadFromX + plan.crossRoadToX) / 2, plan.crossRoadZ,
+      plan.crossRoadToX - plan.crossRoadFromX, plan.roadWidth],
+    ...plan.spurX.map((x) => [x, (plan.spurFromZ + plan.spurToZ) / 2,
+      plan.roadWidth, Math.abs(plan.spurToZ - plan.spurFromZ)] as [number, number, number, number]),
+  ];
+  for (const [x, z, w, d] of yardRoads) {
+    box(layer, roadMaterial, [x, groundHeight(x, z) + 0.055, z], [w, 0.05, d], geometry, false);
   }
   for (const side of [-1, 1]) {
     box(layer, darkMaterial, [ax + side * aw / 2, ay + 0.055, az], [0.2, 0.05, ad], geometry, false);
@@ -216,10 +259,10 @@ export function createVideoLook(
     Windmill: 3.2, Truck: 3, Hauler: 4.2, Chopper: 4, Cow: 1.8,
     HayBale: 1.5, FlowerStrip: 3.5,
   };
-  const orchard: Array<[number, number, number]> = [
-    [14, -26, 1.0], [14, -19, 1.2], [14, -12, 0.95],
-    [74, -24, 1.1], [76, -16, 0.9], [22, -31, 1.05],
-  ];
+  const orchard: Array<[number, number, number]> = [];
+  for (let z = plan.orchardPlant.fromZ; z <= plan.orchardPlant.toZ; z += 4) {
+    orchard.push([plan.orchardPlant.x, z, 1.05]);
+  }
   for (const [tx, tz, scale] of orchard) {
     const ty = groundHeight(tx, tz);
     const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
@@ -256,8 +299,8 @@ export function createVideoLook(
   layer.add(legacyProps);
 
   const mill = new THREE.Group();
-  const millX = 64;
-  const millZ = -8;
+  const millX = YARD.windmill.x;
+  const millZ = YARD.windmill.z;
   mill.position.set(millX, groundHeight(millX, millZ), millZ);
   box(mill, creamMaterial, [0, 6, 0], [3.4, 12, 3.4], geometry);
   const millCap = new THREE.Mesh(new THREE.ConeGeometry(2.5, 2.4, 4), roofMaterial);
@@ -277,8 +320,8 @@ export function createVideoLook(
   legacyProps.add(mill);
 
   const barn = new THREE.Group();
-  const barnX = 44;
-  const barnZ = -8;
+  const barnX = YARD.barn.x;
+  const barnZ = YARD.barn.z;
   barn.position.set(barnX, groundHeight(barnX, barnZ), barnZ);
   box(barn, wallMaterial, [0, 0.1, 0], [24, 0.2, 8], geometry, false);
   box(barn, roofMaterial, [0, 4.6, -1.2], [25, 0.5, 6.4], geometry);
@@ -303,8 +346,8 @@ export function createVideoLook(
   legacyProps.add(barn);
 
   const shed = new THREE.Group();
-  const shedX = 20;
-  const shedZ = -12;
+  const shedX = YARD.house.x;
+  const shedZ = YARD.house.z;
   shed.position.set(shedX, groundHeight(shedX, shedZ), shedZ);
   box(shed, creamMaterial, [0, 1.8, 0], [11, 3.6, 8], geometry);
   box(shed, roofMaterial, [0, 4.1, 0], [12.5, 0.6, 9], geometry);
@@ -312,8 +355,8 @@ export function createVideoLook(
   legacyProps.add(shed);
 
   const silo = new THREE.Group();
-  const siloX = 30;
-  const siloZ = -14;
+  const siloX = YARD.silos[0].x;
+  const siloZ = YARD.silos[0].z;
   silo.position.set(siloX, groundHeight(siloX, siloZ), siloZ);
   const siloBodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 9, 16), siloMaterial);
   siloBodyMesh.position.y = 4.5;
@@ -328,8 +371,8 @@ export function createVideoLook(
   legacyProps.add(silo);
 
   const truck = new THREE.Group();
-  const truckX = 52;
-  const truckZ = -3;
+  const truckX = YARD.truck.x;
+  const truckZ = YARD.truck.z;
   truck.position.set(truckX, groundHeight(truckX, truckZ), truckZ);
   box(truck, blueMaterial, [0, 0.9, 0], [3.4, 1.1, 1.7], geometry);
   box(truck, blueMaterial, [-0.9, 1.8, 0], [1.5, 1, 1.5], geometry);

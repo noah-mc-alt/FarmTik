@@ -23,6 +23,7 @@ import {
 } from '../gameplay';
 import { createUI, type GameUI } from '../ui';
 import { createWorld, type WorldEffectKind, type WorldHandle } from '../world';
+import { DEFAULT_YARD_PLAN } from '../world/types';
 import { createMachineView } from './machineView';
 import { loadFarmModels, type FarmModelName } from './blenderModels';
 import { maisEventFromChat, maisEventOnReady } from './maisEvent';
@@ -38,7 +39,11 @@ const VIDEO_FIELDS: FieldSeed[] = [
   { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 56, z: 54, width: 40, depth: 30 }, stage: 'idle' },
 ];
 
-const YARD_CENTER: Vec3 = { x: 20, y: 0, z: -8 };
+const YARD_CENTER: Vec3 = {
+  x: (DEFAULT_YARD_PLAN.bounds.minX + DEFAULT_YARD_PLAN.bounds.maxX) / 2,
+  y: 0,
+  z: (DEFAULT_YARD_PLAN.bounds.minZ + DEFAULT_YARD_PLAN.bounds.maxZ) / 2,
+};
 
 function jobForStage(stage: FieldStage): 'cultivate' | 'seed' | 'harvest' | null {
   if (stage === 'ready') return 'harvest';
@@ -102,7 +107,7 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const viewHeight = 108;
+      const viewHeight = 112;
       const camera = new THREE.OrthographicCamera(
         (-viewHeight * width) / height / 2,
         (viewHeight * width) / height / 2,
@@ -111,8 +116,8 @@ export function registerModules(app: FarmTikApp): void {
         0.5,
         900
       );
-      camera.position.set(44, 120, 86);
-      camera.lookAt(34, 0, 18);
+      camera.position.set(40, 120, 72);
+      camera.lookAt(30, 0, 10);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -125,7 +130,7 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(34, 0, 18);
+      controls.target.set(30, 0, 10);
       controls.minZoom = 0.5;
       controls.maxZoom = 3.2;
       controls.maxPolarAngle = Math.PI * 0.42;

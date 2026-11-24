@@ -17,12 +17,99 @@ export interface WorldLayout {
   roadWidth: number;
 }
 
+/** Axis-aligned footprint of one yard prop, in metres on the XZ ground plane. */
+export interface YardFootprint {
+  id: string;
+  label: string;
+  /** Centre coordinate. */
+  x: number;
+  z: number;
+  /** Extent along X. */
+  width: number;
+  /** Extent along Z. */
+  depth: number;
+}
+
+export interface Rect2D {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/**
+ * The single source of truth for the enlarged, collision-free farmyard.
+ * Both the procedural fallback in structures.ts and the Blender placement in
+ * the integration layer read these metres; the GLB roof contract is shared
+ * with tools/build_farm_models.py.
+ */
+export interface YardPlan {
+  bounds: Rect2D;
+  mainRoadZ: number;
+  /** Internal east-west road just south of the main road. */
+  crossRoadZ: number;
+  crossRoadFromX: number;
+  crossRoadToX: number;
+  roadWidth: number;
+  /** Driveways from the cross road down to the back of the building row. */
+  spurX: number[];
+  spurFromZ: number;
+  spurToZ: number;
+  /** Buildings and parked equipment; none of these rectangles overlap. */
+  footprints: YardFootprint[];
+  /** Declared orchard zone; only the planted row inside it is built. */
+  orchard: Rect2D;
+  orchardPlant: { x: number; radius: number; fromZ: number; toZ: number };
+  /** Grazing strip; kept clear of buildings. */
+  pasture: Rect2D;
+  /** Roof invariants enforced in the GLB and in the procedural fallback. */
+  roof: {
+    ridgeRiseRatio: number;
+    eaveOverhang: number;
+    gablesFilled: true;
+    oppositeSlopes: true;
+  };
+}
+
+export const DEFAULT_YARD_PLAN: YardPlan = {
+  bounds: { minX: 10, maxX: 112, minZ: -42, maxZ: 2 },
+  mainRoadZ: 2,
+  crossRoadZ: -2,
+  crossRoadFromX: 10,
+  crossRoadToX: 112,
+  roadWidth: 4,
+  spurX: [20, 46, 76, 92],
+  spurFromZ: -2,
+  spurToZ: -38,
+  footprints: [
+    { id: 'house', label: 'Hofhaus', x: 20, z: -32, width: 10, depth: 9 },
+    { id: 'greenhouse', label: 'Gewächshaus', x: 31.5, z: -30, width: 11, depth: 10 },
+    { id: 'cowBarn', label: 'Kuhstall', x: 46, z: -32, width: 16, depth: 11 },
+    { id: 'barn', label: 'Scheune', x: 76, z: -32, width: 17, depth: 12 },
+    { id: 'siloWest', label: 'Silo 1', x: 70, z: -16, width: 5, depth: 5 },
+    { id: 'siloEast', label: 'Silo 2', x: 78, z: -16, width: 5, depth: 5 },
+    { id: 'bunker', label: 'Bunkersilo', x: 92, z: -16, width: 16, depth: 9 },
+    { id: 'windmill', label: 'Windmühle', x: 104, z: -28, width: 4, depth: 4 },
+    { id: 'yardTractor', label: 'Hoftraktor', x: 24, z: -9, width: 3.5, depth: 6 },
+    { id: 'chopper', label: 'Häcksler', x: 64, z: -8, width: 5, depth: 7 },
+    { id: 'hauler', label: 'Abfahrer', x: 74, z: -8, width: 5, depth: 8 },
+    { id: 'hayBales', label: 'Heuballen', x: 86, z: -8, width: 6, depth: 2 },
+    { id: 'expansionSilo1', label: 'Reserve-Silo 1', x: 106, z: -16, width: 5, depth: 5 },
+    { id: 'expansionSilo2', label: 'Reserve-Silo 2', x: 112, z: -16, width: 5, depth: 5 },
+  ],
+  orchard: { minX: 12, maxX: 18, minZ: -38, maxZ: -20 },
+  // One row at x≈13 keeps the planted crowns clear of the Hofhaus at x=15.
+  orchardPlant: { x: 12.6, radius: 1.3, fromZ: -37, toZ: -21 },
+  pasture: { minX: 40, maxX: 54, minZ: -22, maxZ: -14 },
+  roof: { ridgeRiseRatio: 0.22, eaveOverhang: 0.6, gablesFilled: true, oppositeSlopes: true },
+};
+
 /** Suggested layout for gameplay field bounds; snapshot bounds are authoritative. */
 export const DEFAULT_WORLD_LAYOUT: WorldLayout = {
   terrainSize: 240,
   fieldArea: { minX: -55, maxX: 75, minZ: 10, maxZ: 68 },
-  yard: { x: 0, z: -18, width: 46, depth: 26 },
-  mainRoadZ: 2,
+  yard: { x: 61, z: -20, width: 102, depth: 44 },
+  mainRoadZ: DEFAULT_YARD_PLAN.mainRoadZ,
   roadWidth: 5,
 };
 
