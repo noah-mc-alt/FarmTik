@@ -11,11 +11,13 @@
  * Dependencies: three + shared src/types contracts only.
  */
 import * as THREE from 'three';
-import type { GameSnapshot } from '../types';
+import type { ExpansionKind, FieldSnapshot, GameSnapshot, SiloState, Vec3 } from '../types';
 import { createAssets, disposeAssets } from './assets';
+import { createConstructionLayer } from './construction';
 import { createEffects } from './effects';
 import { createFieldLayer } from './fields';
 import { createLighting } from './lighting';
+import { createSiloLayer } from './silos';
 import { createStructures } from './structures';
 import { createTerrain } from './terrain';
 import { DEFAULT_WORLD_LAYOUT } from './types';
@@ -44,8 +46,12 @@ export function createWorld(scene: THREE.Scene, options: WorldOptions = {}): Wor
   root.add(terrain.object);
   const structures = createStructures(assets, layout, terrain.groundHeight);
   root.add(structures.object);
-  const fields = createFieldLayer(assets);
+  const fields = createFieldLayer(assets, layout);
   root.add(fields.object);
+  const silos = createSiloLayer(assets, terrain.groundHeight);
+  root.add(silos.object);
+  const construction = createConstructionLayer(assets, terrain.groundHeight);
+  root.add(construction.object);
   const vegetation = createVegetation(assets, layout, terrain.groundHeight, seed, density);
   root.add(vegetation.object);
   const lighting = createLighting(
@@ -71,6 +77,7 @@ export function createWorld(scene: THREE.Scene, options: WorldOptions = {}): Wor
       fields.sync(snapshot);
       structures.update(dt);
       lighting.update(dt);
+      construction.update(dt);
       effects?.update(dt);
     },
     setTimeOfDay(hour) {
@@ -85,6 +92,29 @@ export function createWorld(scene: THREE.Scene, options: WorldOptions = {}): Wor
     spawnEffect(kind, at) {
       effects?.spawn(kind, at);
     },
+    addExpansionField(field: FieldSnapshot) {
+      if (disposed) return;
+      fields.ensure(field);
+    },
+    addExpansionSilo(silo: SiloState) {
+      if (disposed) return;
+      silos.upsert(silo);
+    },
+    playConstruction(kind: ExpansionKind, at: Vec3) {
+      if (disposed) return;
+      effects?.spawn('dust', at);
+      construction.play(kind, at, (finishedKind, position) => {
+        effects?.spawn(finishedKind === 'silo' ? 'delivery' : 'confetti', position);
+      });
+    },
+    removeExpansionField(id) {
+      if (disposed) return;
+      fields.remove(id);
+    },
+    removeExpansionSilo(id) {
+      if (disposed) return;
+      silos.remove(id);
+    },
     getGroundHeight(x, z) {
       return terrain.groundHeight(x, z);
     },
@@ -92,6 +122,8 @@ export function createWorld(scene: THREE.Scene, options: WorldOptions = {}): Wor
       if (disposed) return;
       disposed = true;
       fields.dispose();
+      silos.dispose();
+      construction.dispose();
       structures.dispose();
       vegetation.dispose();
       terrain.dispose();

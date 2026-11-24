@@ -20,6 +20,17 @@ export interface WorldAssets {
   grass: THREE.MeshStandardMaterial;
   crop: THREE.MeshStandardMaterial;
   cropHead: THREE.MeshStandardMaterial;
+  concrete: THREE.MeshStandardMaterial;
+  gravel: THREE.MeshStandardMaterial;
+  hazardYellow: THREE.MeshStandardMaterial;
+  hazardBlack: THREE.MeshStandardMaterial;
+  machineYellow: THREE.MeshStandardMaterial;
+  lampGlow: THREE.MeshBasicMaterial;
+  marker: THREE.MeshBasicMaterial;
+  markerFrame: THREE.MeshBasicMaterial;
+  fillWheat: THREE.MeshStandardMaterial;
+  fillCorn: THREE.MeshStandardMaterial;
+  fillGrass: THREE.MeshStandardMaterial;
   unitBox: THREE.BoxGeometry;
   stalk: THREE.CylinderGeometry;
   head: THREE.ConeGeometry;
@@ -75,6 +86,21 @@ export function createAssets(): WorldAssets {
     grass: mat(standard(0x6f9a4b)),
     crop: mat(standard(0xffffff, 0.9)),
     cropHead: mat(standard(0xffffff, 0.85)),
+    concrete: mat(standard(0xb5b2a6, 0.95)),
+    gravel: mat(standard(0xa8a396, 1)),
+    hazardYellow: mat(standard(0xf0c33f, 0.7)),
+    hazardBlack: mat(standard(0x2d2a25, 0.8)),
+    machineYellow: mat(standard(0xe8a92e, 0.65, 0.15)),
+    lampGlow: mat(new THREE.MeshBasicMaterial({ color: 0xffdf9a })),
+    marker: mat(new THREE.MeshBasicMaterial({
+      color: 0x4de3a0, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide,
+    })),
+    markerFrame: mat(new THREE.MeshBasicMaterial({
+      color: 0xffe08a, transparent: true, opacity: 0.85, depthWrite: false,
+    })),
+    fillWheat: mat(standard(0xc9a74e, 1)),
+    fillCorn: mat(standard(0xcfb552, 1)),
+    fillGrass: mat(standard(0x7ba44c, 1)),
     unitBox: geo(new THREE.BoxGeometry(1, 1, 1)),
     stalk: geo(new THREE.CylinderGeometry(0.035, 0.055, 1, 5, 1)),
     head: geo(new THREE.ConeGeometry(0.12, 1, 6)),
