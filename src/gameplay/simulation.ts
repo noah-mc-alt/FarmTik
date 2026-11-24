@@ -155,7 +155,8 @@ class SimulationImpl implements Simulation {
     });
     this.fields = uniqueFieldSeeds.map((seed) => createFieldState(seed, this.timings));
 
-    const machineSeeds = config.machines && config.machines.length > 0 ? config.machines : createDefaultMachines();
+    // An explicitly empty array means "no machines yet": they spawn on join.
+    const machineSeeds = config.machines ? config.machines : createDefaultMachines();
     this.machines = machineSeeds.map((seed) => ({
       id: seed.id,
       kind: seed.kind,
@@ -184,9 +185,41 @@ class SimulationImpl implements Simulation {
     this.fields.push(createFieldState(seed, this.timings));
   }
 
+  addMachine(seed: MachineSeed): void {
+    if (this.machines.some((machine) => machine.id === seed.id)) return;
+    this.machines.push({
+      id: seed.id,
+      kind: seed.kind,
+      status: 'idle',
+      position: { ...(seed.position ?? { x: 0, y: 0, z: 0 }) },
+      fuel: Math.max(0, Math.min(100, seed.fuel ?? 100)),
+      route: [],
+      routeIndex: 0,
+      cargo: 0,
+      intent: 'standby',
+      resumeIntent: 'standby',
+      resumeStatus: 'idle',
+      boostUntilMs: 0,
+    });
+  }
+
   addCredits(amount: number): void {
     if (!Number.isFinite(amount) || amount <= 0) return;
     this.credits += amount;
+  }
+
+  reviveMachine(machineId: string): boolean {
+    const machine = this.machines.find((entry) => entry.id === machineId);
+    if (!machine) return false;
+    machine.fuel = Math.max(machine.fuel, 60);
+    if (machine.status === 'offline') {
+      machine.status = 'idle';
+      machine.intent = 'standby';
+      machine.jobId = undefined;
+      machine.route = [];
+      machine.routeIndex = 0;
+    }
+    return true;
   }
 
   private emit(type: string, payload: unknown): void {

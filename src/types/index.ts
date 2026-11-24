@@ -79,6 +79,8 @@ export interface TikTokInboundEvent {
   kind: 'chat' | 'gift' | 'follow' | 'like';
   viewerId: string;
   displayName: string;
+  /** Plain chat text, when the bridge supplies it. Commands like "join" live here. */
+  message?: string;
   value?: number;
 }
 

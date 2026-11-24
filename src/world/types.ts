@@ -43,6 +43,8 @@ export interface WorldOptions {
   vegetationDensity?: number;
   /** Master switch for the pooled particle system. Default true. */
   effects?: boolean;
+  /** Distance haze. Default false so the harvest stays clearly visible. */
+  fog?: boolean;
   /** Called once after the scene graph is ready (world.ready integration hook). */
   onReady?: (event: { sceneReady: true }) => void;
 }

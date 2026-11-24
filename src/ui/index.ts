@@ -37,6 +37,10 @@ export interface GameUI {
   updateExpansion(snapshot: ExpansionSnapshot): void;
   /** Show a live notification when a goal has been completed. */
   pushGoalEvent(event: { label: string; expansion: ExpansionKind }): void;
+  /** Show a short live notice with a title and detail line. */
+  pushNotice(title: string, detail: string): void;
+  /** Attach a viewer name to a machine in the machines panel. */
+  setMachineName(machineId: string, name: string): void;
   /** Remove DOM nodes, listeners and the store subscription. */
   dispose(): void;
   /** Honest TikTok bridge state; defaults to 'disconnected'. */
@@ -93,10 +97,12 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
   let paused = false;
   let connection: ConnectionStatus = 'disconnected';
 
-  const shell = el('div', { class: 'ft-ui' });
+  const shell = el('div', { class: 'ft-ui ft-ui--compact' });
   root.appendChild(shell);
 
   let overlays: ReturnType<typeof createOverlays>;
+  const machineNames = new Map<string, string>();
+  let panelsVisible = false;
 
   function dispatch(command: GameCommand): void {
     try {
@@ -125,7 +131,13 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
     dispatch({ type: 'machine.assign', machineId, fieldId, job });
   }
 
-  const hud = createHud(togglePause, () => settings.open());
+  function togglePanels(): void {
+    panelsVisible = !panelsVisible;
+    shell.classList.toggle('ft-ui--compact', !panelsVisible);
+    hud.setPanelsVisible(panelsVisible);
+  }
+
+  const hud = createHud(togglePause, () => settings.open(), togglePanels);
   const live = createLiveBoard(sendEffect);
   const fields = createFieldsPanel(assign);
   const machines = createMachinesPanel();
@@ -144,7 +156,7 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
     if (disposed) return;
     hud.update(snapshot);
     fields.update(snapshot);
-    machines.update(snapshot);
+    machines.update(snapshot, machineNames);
     stats.update(snapshot);
     live.update(snapshot);
     settings.update(live.getViewers(), paused, connection);
@@ -160,6 +172,17 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
   function pushGoalEvent(event: { label: string; expansion: ExpansionKind }): void {
     if (disposed) return;
     expansion.notify(event.label, event.expansion);
+  }
+
+  function pushNotice(title: string, detail: string): void {
+    if (disposed) return;
+    expansion.showNotice(title, detail);
+  }
+
+  function setMachineName(machineId: string, name: string): void {
+    if (disposed) return;
+    machineNames.set(machineId, name);
+    machines.update(store.getSnapshot(), machineNames);
   }
 
   function setConnectionStatus(status: ConnectionStatus): void {
@@ -200,9 +223,12 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
     update,
     updateExpansion,
     pushGoalEvent,
+    pushNotice,
+    setMachineName,
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      machineNames.clear();
       try {
         unsubscribe?.();
       } catch {

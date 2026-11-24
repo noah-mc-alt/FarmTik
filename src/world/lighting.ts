@@ -34,7 +34,7 @@ const SKY_FRAGMENT = /* glsl */ `
 
 export function createLighting(
   scene: THREE.Scene,
-  options: Required<Pick<WorldOptions, 'dayCycleSeconds' | 'initialTimeOfDay' | 'shadows' | 'shadowMapSize'>>,
+  options: Required<Pick<WorldOptions, 'dayCycleSeconds' | 'initialTimeOfDay' | 'shadows' | 'shadowMapSize' | 'fog'>>,
   terrainSize: number,
 ): Lighting {
   const group = new THREE.Group();
@@ -47,7 +47,7 @@ export function createLighting(
   const horizonColor = new THREE.Color(0xe4d4b6);
   const fogColor = new THREE.Color(0xbfd4e0);
   scene.background = skyColor;
-  scene.fog = new THREE.Fog(fogColor, 65, terrainSize * 0.82);
+  if (options.fog) scene.fog = new THREE.Fog(fogColor, 65, terrainSize * 0.82);
 
   const skyGeometry = new THREE.SphereGeometry(terrainSize * 0.95, 24, 16);
   const skyMaterial = new THREE.ShaderMaterial({

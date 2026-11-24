@@ -27,7 +27,7 @@ export function createStreamOverlay(root: HTMLElement): StreamOverlay {
   const viewersCount = node('strong', 'ftv-viewers__count', '0');
   viewers.append(viewersTitle, viewersCount);
 
-  const prompt = node('div', 'ftv-prompt', 'Schreib was in den Chat und dein Traktor fährt los');
+  const prompt = node('div', 'ftv-prompt', 'Schreib „join" in den Chat – dein Traktor erscheint und fährt los');
   const event = node('div', 'ftv-event');
   const labels = node('div', 'ftv-labels');
   shell.append(top, viewers, prompt, event, labels);
