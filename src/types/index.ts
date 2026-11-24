@@ -94,6 +94,73 @@ export interface MachineStatusChangedPayload {
   status: MachineStatus;
 }
 
+/** Dynamic farm growth shared contracts (Boss-owned, used by all tracks). */
+
+export type ExpansionKind = 'field' | 'silo' | 'yard';
+
+export interface FieldExpansionPlan {
+  name: string;
+  crop: CropKind;
+  width: number;
+  depth: number;
+  /** Preferred minimum corner; the system finds a free slot near it. */
+  anchor: Vec3;
+}
+
+export interface SiloExpansionPlan {
+  name: string;
+  crop: CropKind;
+  capacity: number;
+  position: Vec3;
+}
+
+export interface GoalDefinition {
+  id: string;
+  label: string;
+  /** Which event advances this goal. `any` counts every TikTok event. */
+  source: TikTokInboundEvent['kind'] | 'any' | 'harvest';
+  target: number;
+  rewardCredits: number;
+  expansion: ExpansionKind;
+  plan?: FieldExpansionPlan | SiloExpansionPlan;
+}
+
+export interface GoalProgress {
+  id: string;
+  label: string;
+  progress: number;
+  target: number;
+  status: 'active' | 'completed';
+  completedAtMs?: number;
+}
+
+export interface SiloState {
+  id: string;
+  name: string;
+  crop: CropKind;
+  capacity: number;
+  fill: number;
+  position: Vec3;
+}
+
+export interface ExpansionSnapshot {
+  version: 1;
+  stage: number;
+  goals: GoalProgress[];
+  fields: FieldSnapshot[];
+  silos: SiloState[];
+  completedGoalIds: string[];
+}
+
+/** One GoalManager + expansion system; never a second parallel goal tracker. */
+export interface ExpansionSystemApi {
+  getSnapshot(): ExpansionSnapshot;
+  applyViewerEvent(event: TikTokInboundEvent): void;
+  applyHarvest(field: FieldSnapshot, amount: number): void;
+  subscribe(listener: (snapshot: ExpansionSnapshot) => void): () => void;
+  dispose(): void;
+}
+
 /** Minimal store surface used by UI and persistence; implemented in src/core. */
 export interface GameStateStore {
   getSnapshot(): GameSnapshot;

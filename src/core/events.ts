@@ -24,6 +24,10 @@ export interface GameEventMap {
   'game.persistenceError': { operation: 'load' | 'save'; reason: string };
   'world.ready': { sceneReady: true };
   'world.effectRequested': { kind: 'boost' | 'delivery' | 'confetti' | 'dust' | 'harvest'; at?: Vec3 };
+  'goal.progress': { goalId: string; progress: number; target: number };
+  'goal.completed': { goalId: string; label: string; rewardCredits: number; expansion: 'field' | 'silo' | 'yard' };
+  'expansion.created': { kind: 'field' | 'silo' | 'yard'; id: string; stage: number };
+  'expansion.siloFilled': { siloId: string; amount: number; fill: number; capacity: number };
   'core.error': { source: string; message: string };
   [type: string]: unknown;
 }
