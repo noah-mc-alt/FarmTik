@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import type { DomainEvent } from '../../types';
+import { createSimulation } from '../simulation';
+
+type Sim = ReturnType<typeof createSimulation>;
+
+function run(sim: Sim, ticks: number): DomainEvent[] {
+  const all: DomainEvent[] = [];
+  for (let i = 0; i < ticks; i += 1) all.push(...sim.tick().events);
+  return all;
+}
+
+function statusOf(events: DomainEvent[], machineId: string, status: string): boolean {
+  return events.some(
+    (event) =>
+      event.type === 'machine.statusChanged' &&
+      (event.payload as { machineId: string; status: string }).machineId === machineId &&
+      (event.payload as { machineId: string; status: string }).status === status,
+  );
+}
+
+describe('createSimulation', () => {
+  it('returns a versioned snapshot and plans the first job on tick one', () => {
+    const sim = createSimulation();
+    const first = sim.tick();
+    expect(first.snapshot.version).toBe(1);
+    expect(first.snapshot.simulatedAtMs).toBe(50);
+    expect(first.snapshot.fields).toHaveLength(3);
+    expect(first.snapshot.machines).toHaveLength(5);
+    expect(statusOf(first.events, 'tractor-1', 'routing')).toBe(true);
+    const tractor = first.snapshot.machines.find((m) => m.id === 'tractor-1');
+    expect(tractor?.activeJobId).toBe('job-1');
+    expect(tractor?.assignedFieldId).toBe('field-a');
+  });
+
+  it('is deterministic for identical configurations', () => {
+    const a = createSimulation();
+    const b = createSimulation();
+    for (let i = 0; i < 200; i += 1) {
+      a.tick();
+      b.tick();
+    }
+    expect(a.getSnapshot()).toEqual(b.getSnapshot());
+  });
+
+  it('drives a field through the complete work chain with contract events', () => {
+    const sim = createSimulation({
+      fieldTimings: {
+        germinationMs: 200,
+        growthMs: { wheat: 300, corn: 300, grass: 300 },
+        resetMs: 200,
+      },
+      jobDurationsMs: { cultivate: 200, seed: 200, harvest: 200 },
+      machine: { lowFuelThreshold: 1, speedUnitsPerMs: 0.2 },
+    });
+    const events = run(sim, 300);
+    const transitions = events
+      .filter(
+        (event) =>
+          event.type === 'field.stageChanged' &&
+          (event.payload as { fieldId: string }).fieldId === 'field-a',
+      )
+      .map((event) => {
+        const p = event.payload as { from: string; to: string };
+        return `${p.from}->${p.to}`;
+      });
+    expect(transitions).toContain('idle->cultivated');
+    expect(transitions).toContain('cultivated->seeded');
+    expect(transitions).toContain('seeded->growing');
+    expect(transitions).toContain('growing->ready');
+    expect(transitions).toContain('ready->harvested');
+    expect(transitions).toContain('harvested->idle');
+    expect(events.every((e) => e.type === 'field.stageChanged' || e.type === 'machine.statusChanged')).toBe(true);
+  });
+
+  it('emits exactly the documented event payload shapes', () => {
+    const sim = createSimulation({
+      fieldTimings: { germinationMs: 100, growthMs: { wheat: 100, corn: 100, grass: 100 }, resetMs: 100 },
+      jobDurationsMs: { cultivate: 100, seed: 100, harvest: 100 },
+      machine: { speedUnitsPerMs: 0.2, lowFuelThreshold: 1 },
+    });
+    const events = run(sim, 120);
+    const fieldEvent = events.find((e) => e.type === 'field.stageChanged');
+    const machineEvent = events.find((e) => e.type === 'machine.statusChanged');
+    expect(fieldEvent).toBeDefined();
+    expect(machineEvent).toBeDefined();
+    expect(Object.keys(fieldEvent!.payload as object).sort()).toEqual(['fieldId', 'from', 'to']);
+    expect(Object.keys(machineEvent!.payload as object).sort()).toEqual(['machineId', 'status']);
+    expect(events.every((e) => typeof e.atMs === 'number' && e.atMs >= 50)).toBe(true);
+  });
+
+  it('keeps producing harvests over a long run without stalling', () => {
+    const sim = createSimulation({
+      fieldTimings: {
+        germinationMs: 200,
+        growthMs: { wheat: 300, corn: 300, grass: 300 },
+        resetMs: 200,
+      },
+      jobDurationsMs: { cultivate: 200, seed: 200, harvest: 200 },
+      machine: { speedUnitsPerMs: 0.2, lowFuelThreshold: 5 },
+    });
+    const events = run(sim, 600);
+    const harvests = events.filter(
+      (event) =>
+        event.type === 'field.stageChanged' &&
+        (event.payload as { to: string }).to === 'harvested',
+    );
+    expect(harvests.length).toBeGreaterThanOrEqual(3);
+    expect(sim.getSnapshot().credits).toBeGreaterThan(200);
+    expect(sim.getSnapshot().fields.every((f) => Number.isFinite(f.progress))).toBe(true);
+  });
+
+  it('honours a manual assignment when autonomous planning is off', () => {
+    const sim = createSimulation({ autoPlan: false });
+    sim.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
+    const routed = sim.tick();
+    expect(routed.snapshot.machines.find((m) => m.id === 'tractor-1')?.status).toBe('routing');
+    const events = [...routed.events, ...run(sim, 90)];
+    expect(statusOf(events, 'tractor-1', 'working')).toBe(true);
+    expect(sim.getSnapshot().fields.find((f) => f.id === 'field-a')?.stage).toBe('cultivated');
+    expect(sim.getSnapshot().credits).toBeGreaterThan(200);
+  });
+
+  it('consumes fuel, refuels at the station and charges credits', () => {
+    const sim = createSimulation({
+      autoPlan: false,
+      credits: 100,
+      machines: [{ id: 'low-fuel-tractor', kind: 'tractor', position: { x: 0, y: 0, z: 0 }, fuel: 10 }],
+      jobDurationsMs: { cultivate: 100000, seed: 100000, harvest: 100000 },
+    });
+    sim.dispatch({ type: 'machine.assign', machineId: 'low-fuel-tractor', fieldId: 'field-a', job: 'cultivate' });
+    const events = run(sim, 120);
+    expect(statusOf(events, 'low-fuel-tractor', 'refueling')).toBe(true);
+    expect(sim.getSnapshot().credits).toBeLessThan(100);
+    expect(sim.getSnapshot().machines.every((m) => m.fuel >= 0 && m.fuel <= 100)).toBe(true);
+  });
+
+  it('resolves traffic into blocked and back into routing', () => {
+    const sim = createSimulation({
+      autoPlan: false,
+      machines: [
+        { id: 'm-a', kind: 'tractor', position: { x: 0, y: 0, z: 0 } },
+        { id: 'm-b', kind: 'seeder', position: { x: 1, y: 0, z: 0 } },
+      ],
+    });
+    sim.dispatch({ type: 'machine.assign', machineId: 'm-a', fieldId: 'field-a', job: 'cultivate' });
+    sim.dispatch({ type: 'machine.assign', machineId: 'm-b', fieldId: 'field-b', job: 'seed' });
+    const early = run(sim, 3);
+    expect(statusOf(early, 'm-b', 'blocked')).toBe(true);
+    const later = run(sim, 20);
+    expect(statusOf(later, 'm-b', 'routing')).toBe(true);
+  });
+
+  it('freezes time and events while paused', () => {
+    const sim = createSimulation();
+    sim.dispatch({ type: 'game.pause', paused: true });
+    const before = sim.getSnapshot();
+    const paused = sim.tick();
+    expect(paused.snapshot).toEqual(before);
+    expect(paused.events).toEqual([]);
+    sim.dispatch({ type: 'game.pause', paused: false });
+    expect(sim.tick().snapshot.simulatedAtMs).toBe(50);
+  });
+
+  it('applies viewer delivery and boost commands', () => {
+    const plain = createSimulation({ autoPlan: false });
+    plain.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
+    plain.tick();
+
+    const boosted = createSimulation({ autoPlan: false });
+    boosted.dispatch({ type: 'viewer.effect', viewerId: 'viewer-1', effect: 'delivery' });
+    boosted.dispatch({ type: 'viewer.effect', viewerId: 'viewer-1', effect: 'boost' });
+    boosted.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
+    boosted.tick();
+
+    expect(boosted.getSnapshot().credits).toBe(220);
+    const plainX = plain.getSnapshot().machines.find((m) => m.id === 'tractor-1')!.position.x;
+    const boostX = boosted.getSnapshot().machines.find((m) => m.id === 'tractor-1')!.position.x;
+    expect(boostX).toBeGreaterThan(plainX);
+  });
+});
