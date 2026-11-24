@@ -30,6 +30,7 @@ import { loadFarmModels, type FarmModelName } from './blenderModels';
 import { maisEventFromChat, maisEventOnReady } from './maisEvent';
 import { modelForJoin } from './machineModels';
 import { createVideoLook } from './videoLook';
+import { migrateFieldBounds } from './fieldMigration';
 import { createStreamOverlay } from './streamOverlay';
 
 /** The 60x50 field plan comes from the gameplay module, shared with all agents. */
@@ -244,9 +245,12 @@ export function registerModules(app: FarmTikApp): void {
     id: 'farmtik-gameplay',
     init(ctx: FarmTikContext) {
       const persisted = ctx.store.getSnapshot();
-      const fields: FieldSeed[] = persisted.fields.length > 0
-        ? persisted.fields.map((field) => ({ ...field, bounds: { ...field.bounds } }))
-        : VIDEO_FIELDS.map((field) => ({ ...field, bounds: { ...field.bounds } }));
+      const canonicalFields = [...VIDEO_FIELDS, ...expansionFieldSeeds()];
+      const savedFields = persisted.fields.length > 0 ? persisted.fields : null;
+      const migrated = savedFields ? migrateFieldBounds(savedFields, canonicalFields) : null;
+      if (migrated) ctx.store.replace({ ...persisted, fields: migrated });
+      const fields: FieldSeed[] = (migrated ?? VIDEO_FIELDS)
+        .map((field) => ({ ...field, bounds: { ...field.bounds } }));
       for (const seed of expansionFieldSeeds()) {
         if (!fields.some((field) => field.id === seed.id)) fields.push(seed);
       }

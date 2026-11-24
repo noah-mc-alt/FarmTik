@@ -256,6 +256,32 @@ describe('persistence', () => {
     system.dispose();
   });
 
+  it('migriert alte Feld- und Silogeometrie beim Laden und speichert sie sofort', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('farmtik.expansion.v1', JSON.stringify({
+      version: 1,
+      stage: 3,
+      goals: [],
+      fields: [{
+        id: 'field-goal-1', name: 'Feld 5 · Weizen', stage: 'idle', progress: 0,
+        crop: 'wheat', bounds: { x: 6, z: 94, width: 40, depth: 30 },
+      }],
+      silos: [{
+        id: 'silo-goal-2', name: 'Bunkersilo 2', crop: 'wheat', capacity: 200,
+        fill: 0, position: { x: -30, y: 0, z: -14 },
+      }],
+      completedGoalIds: ['goal-1', 'goal-2'],
+    }));
+    const system = createExpansionSystem(new EventBus(), { storage });
+    const restored = system.getSnapshot();
+    expect(restored.fields[0]?.bounds).toEqual({ x: -66, z: 142, width: 60, depth: 50 });
+    expect(restored.silos[0]?.position).toEqual({ x: 106, y: 0, z: -16 });
+    const saved = JSON.parse(storage.getItem('farmtik.expansion.v1') ?? '{}');
+    expect(saved.fields[0].bounds).toEqual(restored.fields[0]?.bounds);
+    expect(saved.silos[0].position).toEqual(restored.silos[0]?.position);
+    system.dispose();
+  });
+
   it('places a new field in a free slot near its anchor', () => {
     const storage = new MemoryStorage();
     storage.setItem('farmtik.expansion.v1', JSON.stringify({

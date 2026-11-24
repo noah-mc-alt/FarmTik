@@ -259,6 +259,7 @@ export function createExpansionSystem(
   const initialStage = options.initialStage ?? INITIAL_STAGE;
   const listeners = new Set<(snapshot: ExpansionSnapshot) => void>();
   let disposed = false;
+  let migratedOnLoad = false;
 
   function load(): ExpansionSnapshot | null {
     if (!storage) return null;
@@ -319,16 +320,47 @@ export function createExpansionSystem(
       }
     }
     snapshot.completedGoalIds = [...done];
-    snapshot.fields = dedupeById(saved.fields);
-    snapshot.silos = dedupeById(saved.silos).map((silo) => ({
-      ...silo,
-      fill: Math.max(0, Math.min(silo.fill, silo.capacity)),
-    }));
+    // Saved geometry may come from an older plan (40x30 fields on today's
+    // lanes, silos at retired positions). Goal plans own geometry; progress,
+    // names, crops and fill levels are preserved.
+    const fieldPlans = new Map<string, FieldExpansionPlan>(
+      definitions
+        .filter((goal) => goal.expansion === 'field' && goal.plan && 'anchor' in goal.plan)
+        .map((goal) => [`field-${goal.id}`, goal.plan as FieldExpansionPlan] as const)
+    );
+    const siloPlans = new Map<string, SiloExpansionPlan>(
+      definitions
+        .filter((goal) => goal.expansion === 'silo' && goal.plan && 'position' in goal.plan)
+        .map((goal) => [`silo-${goal.id}`, goal.plan as SiloExpansionPlan] as const)
+    );
+    snapshot.fields = dedupeById(saved.fields).map((field) => {
+      const plan = fieldPlans.get(field.id);
+      if (!plan) return field;
+      const b = field.bounds;
+      if (b.x !== plan.anchor.x || b.z !== plan.anchor.z
+        || b.width !== plan.width || b.depth !== plan.depth) migratedOnLoad = true;
+      return {
+        ...field,
+        bounds: { x: plan.anchor.x, z: plan.anchor.z, width: plan.width, depth: plan.depth },
+      };
+    });
+    snapshot.silos = dedupeById(saved.silos).map((silo) => {
+      const plan = siloPlans.get(silo.id);
+      if (plan && (silo.position.x !== plan.position.x || silo.position.z !== plan.position.z)) {
+        migratedOnLoad = true;
+      }
+      return {
+        ...silo,
+        position: plan ? { ...plan.position } : { ...silo.position },
+        fill: Math.max(0, Math.min(silo.fill, silo.capacity)),
+      };
+    });
     if (isFiniteNumber(saved.stage) && saved.stage >= initialStage) snapshot.stage = saved.stage;
     return snapshot;
   }
 
   let snapshot = initialSnapshot();
+  if (migratedOnLoad) persist();
 
   function persist(): void {
     if (!storage) return;
