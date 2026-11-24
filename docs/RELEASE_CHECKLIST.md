@@ -1,6 +1,6 @@
 # FarmTik – Release Checkliste
 
-Gültig für den Stand von `feature/testing` (Basis `d3eeed3`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
+Gültig für den Stand von `feature/testing` (Basis `c674547`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
 
 ## 1. Stand und Sauberkeit
 
@@ -40,7 +40,24 @@ Das Validierungsskript bricht mit `FEHLER: …` und Exit-Code 1 ab, wenn einer d
 - [ ] Laufzeit-Sichtprüfung der Oberfläche, sobald `src/ui` vorhanden ist (HUD, LIVE-Board, Lade-/Fehlerzustände).
 - [ ] Performancebudget (60 FPS, 20-Hz-Simulation) gegen die Zielhardware prüfen, sobald `src/world` und `src/gameplay` vorhanden sind.
 
-## 6. Freigabe
+## 6. M1 – Dynamische Erweiterungen (Abnahme)
+
+Verträge: `ExpansionSnapshot`, `ExpansionSystemApi`, `GoalDefinition`, `GoalProgress`, `SiloState`, `FieldExpansionPlan`, `SiloExpansionPlan` in `src/types/index.ts`. Tests: `tests/expansion/expansion.test.ts` mit dem Vertrags-Harness in `tests/expansion/harness.ts`.
+
+| Nr. | Abnahmepunkt | automatisiert |
+| --- | --- | --- |
+| 6.1 | TikTok-Ziel erreicht erzeugt **genau ein** Feld mit Name, Crop und Plan-Abmessungen | ja |
+| 6.2 | Neue Felder liegen kollisionsfrei nahe dem Anker und sind bearbeitbar (`Simulation.addField` und reale Simulation mit `machine.assign`) | ja (Größe/Position/Harness; `addField` derzeit Test-Double) |
+| 6.3 | Weiterer Meilenstein erzeugt genau einen Bunkersilo mit Position, Crop und Kapazität aus dem Plan | ja |
+| 6.4 | Silo nimmt Erntegut bis `capacity` auf, ignoriert fremde Früchte und Überläufe | ja |
+| 6.5 | Neustart/Persistenz behält Felder, Silos und abgeschlossene Ziele ohne Duplikate | ja (JSON-Rundlauf + Storage-Double) |
+| 6.6 | Wiederholte Events zahlen nicht erneut aus: ein Reward pro Ziel, Fortschritt wird bei `target` gekappt | ja (`rewards`-Log des Harness) |
+
+Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein.
+
+**Wichtig:** Die echte Expansion-/GoalManager-Implementierung liegt zum Stand `c674547` noch nicht in `src/`. Die Tests prüfen die Vertragssemantik gegen einen testseitigen Referenz-Harness. Nach Lieferung des echten Moduls ist der Harness auf dieses Modul umzustellen und die Abnahme erneut zu fahren; erst dann gelten die Punkte 6.1–6.6 als integriert verifiziert. `rewardCredits` sind nicht Teil des öffentlichen `ExpansionSnapshot` und werden über den `onReward`-Hook des Harness beobachtet.
+
+## 7. Freigabe
 
 - [ ] Die Schritte 2.1–2.5 sind im Log des Release-Threads mit Kommando und Ausgabe belegt.
 - [ ] Bekannte Limitationen sind im Release-Thread genannt.
