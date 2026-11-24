@@ -4,6 +4,7 @@ import type {
   FieldStage,
   GameSnapshot,
   MachineSnapshot,
+  SiloState,
 } from '../../types';
 import { button, clear, el, icon } from '../dom';
 import {
@@ -407,3 +408,77 @@ export function createStatsPanel(): StatsPanel {
 
   return { el: shell.root, update };
 }
+
+/* ---------------------------------- Silos ---------------------------------- */
+
+export interface SilosPanel {
+  el: HTMLElement;
+  /** Render every silo from ExpansionSnapshot — no invented values. */
+  update(silos: SiloState[]): void;
+}
+
+interface SiloRow {
+  root: HTMLElement;
+  name: HTMLElement;
+  crop: HTMLElement;
+  fill: HTMLElement;
+  meta: HTMLElement;
+}
+
+function createSiloRow(): SiloRow {
+  const name = el('strong', { class: 'ft-silo__name', text: '' });
+  const crop = el('span', { class: 'ft-badge ft-badge--active', text: '' });
+  const fill = el('span', { class: 'ft-bar__fill' });
+  const meta = el('span', { class: 'ft-silo__meta', text: '' });
+  const root = el('article', { class: 'ft-silo' }, [
+    el('div', { class: 'ft-silo__top' }, [name, crop]),
+    el('div', { class: 'ft-bar ft-bar--silo' }, [fill]),
+    meta,
+  ]);
+  return { root, name, crop, fill, meta };
+}
+
+export function createSilosPanel(): SilosPanel {
+  const shell = card('Silos', 'field', 'ft-silos-title');
+  const list = el('div', { class: 'ft-list ft-silos__list' }, []);
+  const empty = el('p', {
+    class: 'ft-empty-inline',
+    text: 'Keine Silos im Snapshot.',
+    attrs: { hidden: '' },
+  });
+  shell.body.append(list, empty);
+  const rows = new Map<string, SiloRow>();
+
+  function update(silos: SiloState[]): void {
+    const seen = new Set<string>();
+    for (const silo of silos) {
+      seen.add(silo.id);
+      let row = rows.get(silo.id);
+      if (!row) {
+        row = createSiloRow();
+        rows.set(silo.id, row);
+        list.append(row.root);
+      }
+      row.root.dataset.siloId = silo.id;
+      row.root.dataset.crop = silo.crop;
+      row.name.textContent = silo.name || silo.id;
+      row.crop.textContent = CROP_LABEL[silo.crop];
+      const ratio = silo.capacity > 0 ? clamp01(silo.fill / silo.capacity) : 0;
+      row.fill.style.width = `${(ratio * 100).toFixed(1)}%`;
+      row.meta.textContent =
+        `${fmtValue(silo.fill)} / ${fmtValue(silo.capacity)} · ${fmtPercent(ratio)}` +
+        ` · (${fmtValue(silo.position.x)} / ${fmtValue(silo.position.z)})`;
+    }
+    for (const [id, row] of rows) {
+      if (!seen.has(id)) {
+        row.root.remove();
+        rows.delete(id);
+      }
+    }
+    shell.summary.textContent = `${silos.length} ${silos.length === 1 ? 'Silo' : 'Silos'}`;
+    empty.hidden = silos.length > 0;
+  }
+
+  return { el: shell.root, update };
+}
+
