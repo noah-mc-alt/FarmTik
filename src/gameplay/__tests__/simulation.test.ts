@@ -259,6 +259,56 @@ describe('createSimulation', () => {
     expect(sim.getSnapshot().fields.find((f) => f.id === 'field-added')).toBeDefined();
   });
 
+  it('routes from the enlarged yard to field-a and drives serpentine sections', () => {
+    const sim = createSimulation({
+      tickMs: 50,
+      fields: [
+        { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 6, z: 14, width: 40, depth: 30 } },
+      ],
+      machines: [{ id: 'tractor-yard', kind: 'tractor', position: { x: 46, y: 0, z: -6 } }],
+      autoPlan: false,
+      machine: {
+        // Boss' production speed stays untouched; fuel rates are lowered only
+        // so this routing test is not interrupted by a refuelling detour.
+        speedUnitsPerMs: 0.0075,
+        lowFuelThreshold: 1,
+        routeFuelPerMs: 0.0005,
+        workFuelPerMs: 0.0005,
+      },
+    });
+    sim.dispatch({ type: 'machine.assign', machineId: 'tractor-yard', fieldId: 'field-a', job: 'cultivate' });
+
+    const events: DomainEvent[] = [];
+    const workPositions: Vec3[] = [];
+    let firstWorkingTick = -1;
+    for (let tick = 1; tick <= 1100; tick += 1) {
+      const result = sim.tick();
+      events.push(...result.events);
+      const machine = result.snapshot.machines[0];
+      if (machine.status === 'working') {
+        if (firstWorkingTick < 0) firstWorkingTick = tick;
+        workPositions.push({ ...machine.position });
+      }
+    }
+
+    // Finite approach from the new yard (x 46, z -6) to the 40x30 field at (6,14).
+    expect(firstWorkingTick).toBeGreaterThan(0);
+    expect(firstWorkingTick).toBeLessThan(400);
+    expect(workPositions.length).toBeGreaterThan(50);
+    expect(workPositions.every((p) => p.x >= 6 && p.x <= 46 && p.z >= 14 && p.z <= 44)).toBe(true);
+
+    // The serpentine path advances through several rows, not one standing point.
+    const rows = [...new Set(workPositions.map((p) => Math.round(p.z)))].sort((a, b) => a - b);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows[rows.length - 1] - rows[0]).toBeGreaterThanOrEqual(2);
+
+    expect(events.some((e) => e.type === 'machine.statusChanged' &&
+      (e.payload as { machineId: string; status: string }).machineId === 'tractor-yard' &&
+      (e.payload as { status: string }).status === 'working')).toBe(true);
+    expect(events.some((e) => e.type === 'field.stageChanged' &&
+      (e.payload as { to: string }).to === 'cultivated')).toBe(true);
+  });
+
   it('applies viewer delivery and boost commands', () => {
     const plain = createSimulation({ autoPlan: false });
     plain.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
