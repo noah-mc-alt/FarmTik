@@ -13,7 +13,12 @@ prozedurale Szene sichtbar.
 ```
 
 Quelle: `tools/build_farm_models.py`. Dort sind alle Modelle, Materialfarben
-und Bauteile beschrieben. Es werden keine fremden Modelle oder Texturen
+und Bauteile beschrieben. Die Oberflächen nutzen prozedural erzeugte
+Rauschtexturen (verwittertes Holz, Rostblech, Beton, Verzinkung, Silage,
+Maschinenlack), die direkt in der GLB eingebettet sind. Farben und
+Fahrzeugkombination orientieren sich am Reference-Video: roter Häcksler mit
+weißem Führerhaus, gelber Traktor, roter Abfahrer mit gelbem Futter,
+Fahrsilo mit Betonwänden. Es werden keine fremden Modelle oder Texturen
 verwendet – alles ist prozedural in Blender aufgebaut.
 
 ## Enthaltene Modelle

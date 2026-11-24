@@ -47,6 +47,12 @@ export function grassTexture(): THREE.CanvasTexture {
     ctx.fillStyle = (y / 32) % 2 === 0 ? '#93dd48' : '#7dcc39';
     ctx.fillRect(0, y, 256, 16);
   }
+  for (let i = 0; i < 34; i += 1) {
+    ctx.fillStyle = i % 2 ? 'rgba(70,125,40,0.16)' : 'rgba(190,235,110,0.14)';
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 22, 5 + Math.random() * 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   speckle(ctx, 256, 1400, ['#a2e256', '#78c432', '#b6e86b']);
   return texture(el, 18, 18);
 }
@@ -79,6 +85,27 @@ export function soilTexture(): THREE.CanvasTexture {
   }
   speckle(ctx, 256, 1200, ['#5d4027', '#7d5835', '#3f2b1b']);
   return texture(el, 2, 2);
+}
+
+/** Workyard: packed dirt, gravel and tyre tracks around the buildings. */
+export function yardTexture(): THREE.CanvasTexture {
+  const { el, ctx } = canvas(256);
+  ctx.fillStyle = '#b7a480';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 26; i += 1) {
+    ctx.fillStyle = i % 2 ? 'rgba(110,92,63,0.18)' : 'rgba(223,207,170,0.22)';
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 14 + Math.random() * 26, 8 + Math.random() * 18, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const x of [58, 74, 186, 202]) {
+    ctx.fillStyle = 'rgba(72,58,40,0.22)';
+    ctx.fillRect(x, 0, 6, 256);
+  }
+  speckle(ctx, 256, 3200, ['#9c8a66', '#d6c69f', '#8e7d5d', '#e3d6b3']);
+  return texture(el, 5, 3);
 }
 
 /** Pale gravel lane. */

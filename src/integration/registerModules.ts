@@ -102,7 +102,7 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const viewHeight = 120;
+      const viewHeight = 108;
       const camera = new THREE.OrthographicCamera(
         (-viewHeight * width) / height / 2,
         (viewHeight * width) / height / 2,
@@ -111,8 +111,8 @@ export function registerModules(app: FarmTikApp): void {
         0.5,
         900
       );
-      camera.position.set(56, 132, 102);
-      camera.lookAt(40, 0, 34);
+      camera.position.set(44, 120, 86);
+      camera.lookAt(34, 0, 18);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -125,7 +125,7 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(40, 0, 34);
+      controls.target.set(34, 0, 18);
       controls.minZoom = 0.5;
       controls.maxZoom = 3.2;
       controls.maxPolarAngle = Math.PI * 0.42;
