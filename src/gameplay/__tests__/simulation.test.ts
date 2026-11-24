@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DomainEvent } from '../../types';
+import type { DomainEvent, Vec3 } from '../../types';
+import type { FieldSeed } from '../types';
 import { createSimulation } from '../simulation';
 
 type Sim = ReturnType<typeof createSimulation>;
@@ -160,6 +161,102 @@ describe('createSimulation', () => {
     expect(paused.events).toEqual([]);
     sim.dispatch({ type: 'game.pause', paused: false });
     expect(sim.tick().snapshot.simulatedAtMs).toBe(50);
+  });
+
+  it('deduplicates field ids from the initial config', () => {
+    const sim = createSimulation({
+      fields: [
+        { id: 'dup', name: 'first', crop: 'wheat', bounds: { x: 0, z: 0, width: 4, depth: 4 } },
+        { id: 'dup', name: 'second', crop: 'corn', bounds: { x: 9, z: 9, width: 4, depth: 4 } },
+      ],
+    });
+    expect(sim.getSnapshot().fields).toHaveLength(1);
+    expect(sim.getSnapshot().fields[0].name).toBe('first');
+  });
+
+  it('adds a field at runtime, plans it and drives it through the full chain', () => {
+    const sim = createSimulation({
+      fieldTimings: {
+        germinationMs: 100,
+        growthMs: { wheat: 100, corn: 100, grass: 100 },
+        resetMs: 100,
+      },
+      // no jobDurationsMs: the serpentine path duration stays in effect
+      machine: { speedUnitsPerMs: 0.2, lowFuelThreshold: 1 },
+    });
+
+    const before = sim.getSnapshot();
+    const seed: FieldSeed = {
+      id: 'field-added',
+      name: 'New West Wheat',
+      crop: 'wheat',
+      bounds: { x: -40, z: -20, width: 16, depth: 14 },
+    };
+    sim.addField(seed);
+    const afterAdd = sim.getSnapshot();
+
+    expect(afterAdd.fields).toHaveLength(before.fields.length + 1);
+    expect(afterAdd.fields.find((f) => f.id === 'field-added')).toEqual({
+      id: 'field-added',
+      name: 'New West Wheat',
+      stage: 'idle',
+      progress: 0,
+      crop: 'wheat',
+      bounds: { x: -40, z: -20, width: 16, depth: 14 },
+    });
+    expect(afterAdd.fields.slice(0, before.fields.length)).toEqual(before.fields);
+    expect(afterAdd.machines).toEqual(before.machines);
+    expect(afterAdd.credits).toBe(before.credits);
+    expect(afterAdd.simulatedAtMs).toBe(before.simulatedAtMs);
+
+    // A second seed with the same id changes nothing, not even the payload.
+    sim.addField({
+      ...seed,
+      name: 'Duplicate',
+      crop: 'corn',
+      bounds: { x: 999, z: 999, width: 1, depth: 1 },
+    });
+    expect(sim.getSnapshot().fields).toHaveLength(before.fields.length + 1);
+    expect(sim.getSnapshot().fields.find((f) => f.id === 'field-added')?.name).toBe('New West Wheat');
+
+    const events: DomainEvent[] = [];
+    const workPositions: Vec3[] = [];
+    let assigned = false;
+    let worked = false;
+    for (let i = 0; i < 200; i += 1) {
+      const result = sim.tick();
+      events.push(...result.events);
+      for (const machine of result.snapshot.machines) {
+        if (machine.assignedFieldId === 'field-added' && machine.activeJobId) assigned = true;
+        if (machine.assignedFieldId === 'field-added' && machine.status === 'working') {
+          worked = true;
+          workPositions.push({ ...machine.position });
+        }
+      }
+    }
+
+    expect(assigned).toBe(true);
+    expect(worked).toBe(true);
+    // Serpentine path across several rows, not a single standing point.
+    expect(new Set(workPositions.map((p) => Math.round(p.z))).size).toBeGreaterThan(2);
+    expect(workPositions.every((p) => p.x >= -40 && p.x <= -24 && p.z >= -20 && p.z <= -6)).toBe(true);
+
+    const transitions = events
+      .filter(
+        (event) =>
+          event.type === 'field.stageChanged' &&
+          (event.payload as { fieldId: string }).fieldId === 'field-added',
+      )
+      .map((event) => {
+        const p = event.payload as { from: string; to: string };
+        return `${p.from}->${p.to}`;
+      });
+    expect(transitions).toContain('idle->cultivated');
+    expect(transitions).toContain('cultivated->seeded');
+    expect(transitions).toContain('seeded->growing');
+    expect(transitions).toContain('growing->ready');
+    expect(transitions).toContain('ready->harvested');
+    expect(sim.getSnapshot().fields.find((f) => f.id === 'field-added')).toBeDefined();
   });
 
   it('applies viewer delivery and boost commands', () => {
