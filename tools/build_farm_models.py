@@ -245,80 +245,199 @@ def gable_roof(root, name, cx, cy, z, width, length, mat='roof'):
     return left, right
 
 
+def glazed_cab(root, prefix, cx, cy, base_z, width, length, height, roof_mat='paint_white'):
+    """Solid operator tub, four corner posts, glass on all four sides, roof.
+
+    The stable node names (Cabin, CabinRoof, WindowFront, WindowSide_*) are
+    kept so the render layer and QA tests can still identify a cab.
+    """
+    half_w = width / 2.0
+    half_l = length / 2.0
+    tub_h = 0.42
+    box(root, prefix + '_Cabin', (cx, cy, base_z + tub_h / 2.0),
+        (width, length, tub_h), roof_mat, bevel=0.08)
+    pane_h = height - tub_h - 0.2
+    center_z = base_z + tub_h + pane_h / 2.0 + 0.03
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, '%s_Pillar_%s_%s' % (prefix, sx, sy),
+                (cx + sx * (half_w - 0.1), cy + sy * (half_l - 0.1), center_z),
+                (0.16, 0.16, pane_h + 0.16), roof_mat, bevel=0.03)
+    box(root, prefix + '_WindowFront', (cx, cy - half_l + 0.05, center_z),
+        (width - 0.32, 0.07, pane_h), 'glass', bevel=0.02)
+    box(root, prefix + '_WindowRear', (cx, cy + half_l - 0.05, center_z),
+        (width - 0.32, 0.07, pane_h), 'glass', bevel=0.02)
+    for sx in (-1, 1):
+        box(root, '%s_WindowSide_%s' % (prefix, sx),
+            (cx + sx * (half_w - 0.05), cy, center_z),
+            (0.07, length - 0.32, pane_h), 'glass', bevel=0.02)
+    box(root, prefix + '_CabinRoof', (cx, cy, base_z + height + 0.08),
+        (width + 0.16, length + 0.16, 0.18), roof_mat, bevel=0.06)
+    return base_z + height + 0.18
+
+
 def tractor(root):
-    box(root, 'Tractor_Chassis', (0, 0, 0.85), (1.9, 3.4, 0.62), 'machine_yellow', bevel=0.12)
-    box(root, 'Tractor_Hood', (0, -1.1, 1.32), (1.66, 1.55, 0.95), 'machine_yellow', bevel=0.14)
-    box(root, 'Tractor_Grille', (0, -1.9, 1.3), (1.32, 0.1, 0.62), 'galvanized', bevel=0.03)
-    box(root, 'Tractor_Cabin', (0, 0.55, 2.05), (1.9, 1.85, 1.62), 'paint_white', bevel=0.16)
-    box(root, 'Tractor_WindowFront', (0, -0.4, 2.15), (1.62, 0.08, 1.12), 'glass', bevel=0.02)
+    box(root, 'Tractor_Chassis', (0, 0, 0.92), (1.94, 3.5, 0.72), 'machine_yellow', bevel=0.12)
+    box(root, 'Tractor_Engine', (0, -1.3, 1.18), (1.5, 1.25, 0.7), 'steel', bevel=0.08)
+    box(root, 'Tractor_Hood', (0, -1.2, 1.65), (1.74, 1.7, 0.8), 'machine_yellow', bevel=0.16)
+    box(root, 'Tractor_HoodSlope', (0, -2.12, 1.46), (1.6, 0.42, 0.5),
+        'machine_yellow', rot=(0.28, 0, 0), bevel=0.08)
+    box(root, 'Tractor_Grille', (0, -2.08, 1.6), (1.34, 0.12, 0.58), 'galvanized', bevel=0.03)
+    for index in range(-2, 3):
+        box(root, 'Tractor_GrilleBar_%d' % index, (index * 0.25, -2.16, 1.6),
+            (0.07, 0.06, 0.5), 'steel', bevel=0.01)
+    cyl(root, 'Tractor_Exhaust', (0.62, -1.5, 2.38), (0.16, 0.16, 1.6), 'steel')
+    cyl(root, 'Tractor_ExhaustCap', (0.62, -1.5, 3.22), (0.27, 0.27, 0.16), 'dark_wood')
+    cyl(root, 'Tractor_AirIntake', (-0.62, -1.5, 2.2), (0.2, 0.2, 0.7), 'steel')
+    glazed_cab(root, 'Tractor', 0, 0.58, 1.8, 1.88, 1.9, 1.28, 'machine_yellow')
+    box(root, 'Tractor_RoofBeacon', (0.52, 1.18, 3.25), (0.22, 0.22, 0.22), 'lamp', bevel=0.05)
     for side in (-1, 1):
-        box(root, 'Tractor_WindowSide_%s' % side, (side * 0.97, 0.55, 2.19),
-            (0.06, 1.42, 1.04), 'glass', bevel=0.02)
-    box(root, 'Tractor_Roof', (0, 0.58, 2.98), (2.15, 2.0, 0.18), 'machine_yellow', bevel=0.08)
-    box(root, 'Tractor_RoofBeacon', (0.55, 1.25, 3.15), (0.22, 0.22, 0.2), 'lamp', bevel=0.04)
-    cyl(root, 'Tractor_Exhaust', (0.6, -1.48, 2.05), (0.16, 0.16, 1.55), 'galvanized')
-    box(root, 'Tractor_Step', (-0.95, 0.1, 0.72), (0.55, 0.8, 0.12), 'galvanized', bevel=0.03)
-    for side in (-1, 1):
-        sphere(root, 'Tractor_Headlight_%s' % side, (side * 0.58, -1.9, 1.66),
-               (0.3, 0.16, 0.3), 'lamp')
-    wheel(root, 'Wheel_FL', -0.95, -1.3, 0.48, 0.46, 0.3)
-    wheel(root, 'Wheel_FR', 0.95, -1.3, 0.48, 0.46, 0.3)
-    wheel(root, 'Wheel_RL', -1.05, 1.15, 0.76, 0.76, 0.4)
-    wheel(root, 'Wheel_RR', 1.05, 1.15, 0.76, 0.76, 0.4)
+        sphere(root, 'Tractor_Headlight_%s' % side, (side * 0.62, -2.1, 1.88),
+               (0.3, 0.16, 0.24), 'lamp')
+        box(root, 'Tractor_Indicator_%s' % side, (side * 0.82, -2.06, 2.1),
+            (0.16, 0.12, 0.12), 'lamp', bevel=0.02)
+        box(root, 'Tractor_MirrorArm_%s' % side, (side * 1.02, -0.2, 2.6),
+            (0.44, 0.08, 0.08), 'steel', bevel=0.01)
+        box(root, 'Tractor_Mirror_%s' % side, (side * 1.27, -0.2, 2.66),
+            (0.16, 0.28, 0.24), 'glass', bevel=0.03)
+        for step, step_z in enumerate((0.55, 0.95, 1.35)):
+            box(root, 'Tractor_Step_%s_%d' % (side, step), (side * 1.1, -0.12, step_z),
+                (0.5, 0.62, 0.1), 'galvanized', bevel=0.02)
+        box(root, 'Tractor_Fender_%s' % side, (side * 1.1, 1.18, 1.62),
+            (0.64, 2.05, 0.16), 'machine_yellow', bevel=0.07)
+        box(root, 'Tractor_FenderLip_%s' % side, (side * 1.42, 1.18, 1.55),
+            (0.1, 2.05, 0.14), 'steel', bevel=0.02)
+        box(root, 'Tractor_RearLight_%s' % side, (side * 0.8, 1.82, 1.48),
+            (0.2, 0.1, 0.16), 'lamp', bevel=0.02)
+    box(root, 'Tractor_Hitch', (0, 1.95, 0.88), (0.54, 0.6, 0.2), 'steel', bevel=0.04)
+    cyl(root, 'Tractor_FrontWeight', (0, -1.95, 0.72), (0.72, 0.72, 0.24), 'steel')
+    wheel(root, 'Wheel_FL', -0.95, -1.38, 0.5, 0.48, 0.3)
+    wheel(root, 'Wheel_FR', 0.95, -1.38, 0.5, 0.48, 0.3)
+    wheel(root, 'Wheel_RL', -1.06, 1.18, 0.8, 0.8, 0.42)
+    wheel(root, 'Wheel_RR', 1.06, 1.18, 0.8, 0.8, 0.42)
 
 
 def harvester(root):
-    box(root, 'Harvester_Body', (0, -0.2, 1.5), (2.2, 3.4, 1.7), 'machine_red', bevel=0.16)
-    box(root, 'Harvester_Tank', (0, 0.7, 2.6), (2.05, 2.1, 0.9), 'machine_red', bevel=0.12)
-    box(root, 'Harvester_Cabin', (-0.35, -1.15, 2.8), (1.5, 1.25, 1.3), 'paint_white', bevel=0.12)
-    box(root, 'Harvester_CabinRoof', (-0.35, -1.15, 3.5), (1.7, 1.45, 0.16), 'machine_red', bevel=0.05)
-    box(root, 'Harvester_Header', (0, -2.7, 0.9), (4.6, 0.9, 0.35), 'machine_yellow', bevel=0.06)
-    for i in range(-4, 5):
-        box(root, 'Harvester_Tooth_%d' % i, (i * 0.52, -3.1, 0.95),
-            (0.1, 0.7, 0.5), 'galvanized', bevel=0.02)
-    cyl(root, 'Harvester_Reel', (0, -2.85, 1.5), (4.4, 0.24, 0.24),
+    box(root, 'Harvester_Chassis', (0, 0, 0.95), (2.2, 4.2, 0.7), 'steel', bevel=0.1)
+    box(root, 'Harvester_Body', (0, -0.15, 1.72), (2.26, 3.9, 1.55), 'machine_red', bevel=0.16)
+    box(root, 'Harvester_Engine', (0, 1.35, 2.6), (2.0, 1.4, 0.9), 'machine_red', bevel=0.12)
+    box(root, 'Harvester_EngineGrille', (0, 2.07, 2.55), (1.5, 0.12, 0.62),
+        'galvanized', bevel=0.03)
+    box(root, 'Harvester_Tank', (0, 0.35, 3.05), (1.98, 2.2, 0.78), 'machine_yellow', bevel=0.12)
+    box(root, 'Harvester_TankLid', (0, 0.35, 3.5), (1.82, 1.9, 0.12), 'steel', bevel=0.04)
+    for side in (-1, 1):
+        box(root, 'Harvester_SidePanel_%s' % side, (side * 1.18, -0.3, 1.92),
+            (0.1, 2.7, 1.15), 'deep_red', bevel=0.03)
+    glazed_cab(root, 'Harvester', -0.38, -1.32, 2.4, 1.5, 1.3, 1.25, 'machine_red')
+    cyl(root, 'Harvester_UnloadTube', (0.5, 0.35, 3.72), (0.24, 0.24, 2.3),
+        'galvanized', (0, 0, math.pi / 2.7), bake=True)
+    box(root, 'Harvester_UnloadSpout', (1.18, 0.35, 4.3), (0.42, 0.42, 0.3),
+        'steel', bevel=0.04)
+    box(root, 'Harvester_FeederHouse', (0, -2.1, 1.4), (1.4, 1.05, 0.75),
+        'machine_red', bevel=0.08)
+    box(root, 'Harvester_Header', (0, -2.85, 0.88), (4.8, 0.88, 0.44),
+        'machine_yellow', bevel=0.07)
+    box(root, 'Harvester_HeaderLip', (0, -3.32, 0.65), (4.8, 0.18, 0.2),
+        'steel', bevel=0.03)
+    for index in range(-4, 5):
+        box(root, 'Harvester_Tooth_%d' % index, (index * 0.53, -3.26, 0.86),
+            (0.1, 0.7, 0.55), 'galvanized', bevel=0.02)
+    cyl(root, 'Harvester_Reel', (0, -2.98, 1.58), (4.5, 0.22, 0.22),
         'galvanized', (0, math.pi / 2, 0), bake=True)
-    wheel(root, 'Wheel_FL', -1.05, -1.0, 0.45, 0.44, 0.28)
-    wheel(root, 'Wheel_FR', 1.05, -1.0, 0.45, 0.44, 0.28)
-    wheel(root, 'Wheel_RL', -1.25, 0.95, 0.88, 0.88, 0.44)
-    wheel(root, 'Wheel_RR', 1.25, 0.95, 0.88, 0.88, 0.44)
+    for index in range(-3, 4):
+        box(root, 'Harvester_ReelBat_%d' % index, (index * 0.62, -2.98, 1.88),
+            (0.09, 0.14, 0.62), 'dark_wood', bevel=0.01)
+    box(root, 'Harvester_Beacon', (-0.38, -1.2, 3.95), (0.2, 0.2, 0.2), 'lamp', bevel=0.04)
+    for side in (-1, 1):
+        box(root, 'Harvester_Mirror_%s' % side, (side * 1.2, -1.0, 3.05),
+            (0.22, 0.3, 0.22), 'glass', bevel=0.03)
+    wheel(root, 'Wheel_FL', -1.05, -1.1, 0.46, 0.46, 0.3)
+    wheel(root, 'Wheel_FR', 1.05, -1.1, 0.46, 0.46, 0.3)
+    wheel(root, 'Wheel_RL', -1.28, 1.05, 0.9, 0.9, 0.46)
+    wheel(root, 'Wheel_RR', 1.28, 1.05, 0.9, 0.9, 0.46)
 
 
 def seeder(root):
-    box(root, 'Seeder_Tank', (0, 0.35, 1.55), (1.85, 2.3, 1.15), 'machine_green', bevel=0.16)
-    box(root, 'Seeder_Lid', (0, 0.35, 2.2), (1.95, 2.4, 0.16), 'machine_green', bevel=0.06)
-    box(root, 'Seeder_Frame', (0, 0, 0.72), (2.0, 2.6, 0.35), 'galvanized', bevel=0.06)
-    box(root, 'Seeder_Toolbar', (0, 1.75, 0.5), (4.2, 0.22, 0.24), 'galvanized', bevel=0.02)
-    for i in range(-4, 5):
-        box(root, 'Seeder_Coulter_%d' % i, (i * 0.48, 1.75, 0.28),
+    box(root, 'Seeder_Frame', (0, 0, 0.78), (2.1, 2.8, 0.38), 'galvanized', bevel=0.06)
+    box(root, 'Seeder_Tank', (0, 0.25, 1.75), (1.9, 2.4, 1.25), 'machine_green', bevel=0.16)
+    box(root, 'Seeder_TankSplit', (0, 0.25, 1.75), (0.12, 2.4, 1.25), 'deep_blue', bevel=0.03)
+    box(root, 'Seeder_Lid', (0, 0.25, 2.44), (2.0, 2.5, 0.16), 'machine_green', bevel=0.06)
+    for side in (-1, 1):
+        box(root, 'Seeder_LidLatch_%s' % side, (side * 0.72, 0.25, 2.56),
+            (0.16, 0.3, 0.12), 'steel', bevel=0.02)
+        box(root, 'Seeder_TankBracket_%s' % side, (side * 0.98, 0.25, 1.3),
+            (0.14, 2.4, 0.5), 'galvanized', bevel=0.03)
+    box(root, 'Seeder_Meter', (0, -1.1, 1.18), (1.15, 0.55, 0.5), 'steel', bevel=0.06)
+    cyl(root, 'Seeder_MeterShaft', (0, -1.1, 1.18), (0.18, 0.18, 1.2),
+        'galvanized', (0, math.pi / 2, 0), bake=True)
+    box(root, 'Seeder_Toolbar', (0, 1.8, 0.58), (4.3, 0.24, 0.26), 'galvanized', bevel=0.02)
+    for index in range(-4, 5):
+        box(root, 'Seeder_Arm_%d' % index, (index * 0.48, 1.8, 0.42),
+            (0.1, 0.5, 0.44), 'deep_blue', bevel=0.02)
+        box(root, 'Seeder_Coulter_%d' % index, (index * 0.48, 1.8, 0.24),
             (0.09, 0.42, 0.36), 'steel', bevel=0.02)
-    box(root, 'Seeder_Hitch', (0, -1.45, 0.9), (0.34, 1.0, 0.24), 'galvanized', bevel=0.03)
-    wheel(root, 'Wheel_FL', -1.0, 0.55, 0.5, 0.5, 0.26)
-    wheel(root, 'Wheel_FR', 1.0, 0.55, 0.5, 0.5, 0.26)
-    wheel(root, 'Wheel_RL', -1.0, -0.7, 0.42, 0.42, 0.24)
-    wheel(root, 'Wheel_RR', 1.0, -0.7, 0.42, 0.42, 0.24)
+        cyl(root, 'Seeder_Tube_%d' % index, (index * 0.48, 1.55, 0.88),
+            (0.09, 0.09, 0.9), 'galvanized', (0.42, 0, 0))
+    for side in (-1, 1):
+        box(root, 'Seeder_MarkerArm_%s' % side, (side * 1.05, 1.7, 0.92),
+            (0.12, 1.2, 0.1), 'galvanized', rot=(0, side * 0.24, 0), bevel=0.03)
+        cyl(root, 'Seeder_MarkerDisc_%s' % side, (side * 1.55, 2.25, 0.45),
+            (0.42, 0.42, 0.08), 'steel', (math.pi / 2, 0, 0), bake=True)
+    box(root, 'Seeder_Hitch', (0, -1.55, 0.96), (0.36, 1.1, 0.26), 'galvanized', bevel=0.03)
+    cyl(root, 'Seeder_HitchPin', (0, -2.02, 0.96), (0.22, 0.22, 0.2), 'steel')
+    wheel(root, 'Wheel_FL', -1.02, 0.6, 0.52, 0.52, 0.26)
+    wheel(root, 'Wheel_FR', 1.02, 0.6, 0.52, 0.52, 0.26)
+    wheel(root, 'Wheel_RL', -1.02, -0.82, 0.44, 0.44, 0.24)
+    wheel(root, 'Wheel_RR', 1.02, -0.82, 0.44, 0.44, 0.24)
 
 
 def trailer(root):
-    box(root, 'Trailer_Floor', (0, 0, 1.05), (2.35, 3.8, 0.3), 'galvanized', bevel=0.08)
+    box(root, 'Trailer_Chassis', (0, 0, 0.9), (2.15, 4.0, 0.34), 'steel', bevel=0.06)
+    box(root, 'Trailer_Floor', (0, 0, 1.12), (2.38, 3.9, 0.3), 'galvanized', bevel=0.08)
     for side in (-1, 1):
-        box(root, 'Trailer_Side_%s' % side, (side * 1.12, 0, 1.6),
-            (0.16, 3.8, 1.1), 'machine_red', bevel=0.04)
-    box(root, 'Trailer_Tail', (0, 1.86, 1.6), (2.35, 0.16, 1.1), 'machine_red', bevel=0.04)
-    box(root, 'Trailer_Front', (0, -1.86, 1.6), (2.35, 0.16, 1.1), 'machine_red', bevel=0.04)
-    box(root, 'Trailer_Load', (0, 0, 1.85), (2.0, 3.5, 0.7), 'silage_yellow', bevel=0.12)
-    box(root, 'Trailer_Hitch', (0, -2.5, 0.85), (0.3, 1.3, 0.22), 'galvanized', bevel=0.03)
-    wheel(root, 'Wheel_FL', -1.15, 1.0, 0.46, 0.46, 0.28)
-    wheel(root, 'Wheel_FR', 1.15, 1.0, 0.46, 0.46, 0.28)
-    wheel(root, 'Wheel_RL', -1.15, -1.05, 0.46, 0.46, 0.28)
-    wheel(root, 'Wheel_RR', 1.15, -1.05, 0.46, 0.46, 0.28)
+        box(root, 'Trailer_Side_%s' % side, (side * 1.14, 0, 1.7),
+            (0.16, 3.9, 1.18), 'machine_red', bevel=0.04)
+        for rib in (-1.2, 0, 1.2):
+            box(root, 'Trailer_Rib_%s_%s' % (side, rib), (side * 1.24, rib, 1.7),
+                (0.08, 0.14, 1.1), 'deep_red', bevel=0.02)
+        box(root, 'Trailer_Mudguard_%s' % side, (side * 1.2, 1.0, 1.1),
+            (0.5, 1.8, 0.14), 'machine_red', bevel=0.06)
+    box(root, 'Trailer_Tail', (0, 1.98, 1.7), (2.4, 0.16, 1.18), 'machine_red', bevel=0.04)
+    box(root, 'Trailer_Front', (0, -1.98, 1.7), (2.4, 0.16, 1.18), 'machine_red', bevel=0.04)
+    box(root, 'Trailer_Load', (0, 0, 1.95), (2.05, 3.6, 0.7), 'silage_yellow', bevel=0.12)
+    for index in range(-3, 4):
+        sphere(root, 'Trailer_LoadLump_%d' % index, (index * 0.5, 0.35, 2.3),
+               (0.46, 0.42, 0.2), 'hay' if index % 2 else 'silage_yellow')
+    box(root, 'Trailer_Tarp', (0, -0.9, 2.42), (2.05, 1.5, 0.08),
+        'green', rot=(0.08, 0, 0), bevel=0.03)
+    box(root, 'Trailer_Hitch', (0, -2.6, 0.85), (0.32, 1.4, 0.24), 'galvanized', bevel=0.03)
+    cyl(root, 'Trailer_Coupling', (0, -3.28, 0.85), (0.3, 0.3, 0.18), 'steel')
+    for side in (-1, 1):
+        box(root, 'Trailer_RearLight_%s' % side, (side * 0.95, 2.08, 1.55),
+            (0.2, 0.1, 0.16), 'lamp', bevel=0.02)
+    wheel(root, 'Wheel_FL', -1.18, 1.05, 0.48, 0.48, 0.28)
+    wheel(root, 'Wheel_FR', 1.18, 1.05, 0.48, 0.48, 0.28)
+    wheel(root, 'Wheel_RL', -1.18, -1.12, 0.48, 0.48, 0.28)
+    wheel(root, 'Wheel_RR', 1.18, -1.12, 0.48, 0.48, 0.28)
 
 
 def yard_robot(root):
-    box(root, 'Robot_Body', (0, 0, 0.62), (1.6, 1.9, 0.62), 'blue', bevel=0.18)
-    box(root, 'Robot_Top', (0, -0.15, 1.02), (1.3, 1.25, 0.22), 'deep_blue', bevel=0.1)
-    cyl(root, 'Robot_Mast', (0, 0.3, 1.3), (0.14, 0.14, 0.85), 'steel')
-    sphere(root, 'Robot_Sensor', (0, 0.3, 1.78), (0.34, 0.34, 0.34), 'lamp')
+    box(root, 'Robot_Chassis', (0, 0, 0.38), (1.7, 2.0, 0.28), 'steel', bevel=0.06)
+    box(root, 'Robot_Body', (0, 0, 0.72), (1.62, 1.95, 0.66), 'blue', bevel=0.18)
+    box(root, 'Robot_Top', (0, -0.18, 1.1), (1.34, 1.3, 0.24), 'deep_blue', bevel=0.1)
+    box(root, 'Robot_PanelFront', (0, -1.0, 0.78), (1.2, 0.1, 0.4), 'deep_blue', bevel=0.03)
+    box(root, 'Robot_Bumper', (0, -1.12, 0.46), (1.75, 0.18, 0.2), 'steel', bevel=0.04)
+    box(root, 'Robot_Brush', (0, -1.32, 0.38), (1.5, 0.18, 0.36), 'aged_wood', bevel=0.03)
+    cyl(root, 'Robot_Mast', (0, 0.32, 1.45), (0.15, 0.15, 0.92), 'steel')
+    cyl(root, 'Robot_Lidar', (0, 0.32, 1.96), (0.34, 0.34, 0.22), 'steel')
+    sphere(root, 'Robot_Sensor', (0, 0.32, 2.12), (0.34, 0.34, 0.34), 'lamp')
+    box(root, 'Robot_Camera', (0, -0.72, 1.34), (0.3, 0.22, 0.2), 'dark_wood', bevel=0.03)
+    cyl(root, 'Robot_Antenna', (0.55, 0.62, 1.4), (0.06, 0.06, 0.65), 'steel')
+    for side in (-1, 1):
+        box(root, 'Robot_SidePanel_%s' % side, (side * 0.84, 0, 0.75),
+            (0.1, 1.5, 0.4), 'deep_blue', bevel=0.03)
+        box(root, 'Robot_StatusLight_%s' % side, (side * 0.7, -0.88, 1.05),
+            (0.16, 0.12, 0.12), 'lamp', bevel=0.02)
     for side in (-1, 1):
         for front in (-1, 1):
             wheel(root, 'Wheel_%s%s' % ('F' if front < 0 else 'R', 'L' if side < 0 else 'R'),
@@ -492,55 +611,143 @@ def flower_strip(root):
 
 
 def truck(root):
-    box(root, 'Truck_Chassis', (0, 0, 0.95), (2.0, 4.2, 0.75), 'machine_yellow', bevel=0.14)
-    box(root, 'Truck_Cab', (0, -1.05, 1.75), (1.9, 1.7, 1.25), 'paint_white', bevel=0.14)
-    box(root, 'Truck_Window', (0, -1.92, 1.85), (1.55, 0.08, 0.72), 'glass', bevel=0.03)
-    box(root, 'Truck_Bed', (0, 1.0, 1.42), (2.05, 2.3, 0.42), 'machine_yellow', bevel=0.1)
+    box(root, 'Truck_Chassis', (0, 0, 0.95), (2.05, 4.3, 0.75), 'machine_yellow', bevel=0.14)
+    box(root, 'Truck_Engine', (0, -1.2, 1.28), (1.65, 1.3, 0.75), 'steel', bevel=0.08)
+    box(root, 'Truck_Cab', (0, -1.1, 1.92), (1.94, 1.75, 1.32), 'paint_white', bevel=0.14)
+    box(root, 'Truck_Window', (0, -2.0, 2.02), (1.6, 0.08, 0.8), 'glass', bevel=0.03)
     for side in (-1, 1):
-        box(root, 'Truck_BedSide_%s' % side, (side * 0.98, 1.0, 1.75),
-            (0.12, 2.3, 0.72), 'machine_yellow', bevel=0.04)
-    wheel(root, 'Wheel_FL', -1.0, -1.35, 0.48, 0.48, 0.28)
-    wheel(root, 'Wheel_FR', 1.0, -1.35, 0.48, 0.48, 0.28)
-    wheel(root, 'Wheel_RL', -1.0, 1.25, 0.48, 0.48, 0.28)
-    wheel(root, 'Wheel_RR', 1.0, 1.25, 0.48, 0.48, 0.28)
+        box(root, 'Truck_SideWindow_%s' % side, (side * 0.99, -1.0, 2.04),
+            (0.07, 1.1, 0.72), 'glass', bevel=0.02)
+        box(root, 'Truck_DoorHandle_%s' % side, (side * 1.02, -1.3, 1.62),
+            (0.08, 0.3, 0.07), 'steel', bevel=0.01)
+        box(root, 'Truck_Step_%s' % side, (side * 1.08, -1.35, 0.75),
+            (0.42, 0.7, 0.1), 'galvanized', bevel=0.02)
+        box(root, 'Truck_MirrorArm_%s' % side, (side * 1.08, -1.85, 2.35),
+            (0.4, 0.08, 0.08), 'steel', bevel=0.01)
+        box(root, 'Truck_Mirror_%s' % side, (side * 1.32, -1.85, 2.4),
+            (0.16, 0.28, 0.24), 'glass', bevel=0.03)
+        sphere(root, 'Truck_Headlight_%s' % side, (side * 0.72, -2.12, 1.55),
+               (0.28, 0.16, 0.24), 'lamp')
+        box(root, 'Truck_RearLight_%s' % side, (side * 0.9, 2.28, 1.35),
+            (0.2, 0.1, 0.16), 'lamp', bevel=0.02)
+    box(root, 'Truck_Grille', (0, -2.14, 1.3), (1.4, 0.12, 0.55), 'galvanized', bevel=0.03)
+    for index in range(-2, 3):
+        box(root, 'Truck_GrilleBar_%d' % index, (index * 0.26, -2.22, 1.3),
+            (0.07, 0.06, 0.48), 'steel', bevel=0.01)
+    box(root, 'Truck_Bumper', (0, -2.24, 0.82), (2.1, 0.22, 0.28), 'steel', bevel=0.05)
+    cyl(root, 'Truck_Exhaust', (0.78, -1.5, 2.45), (0.14, 0.14, 1.4), 'steel')
+    box(root, 'Truck_Beacon', (0.55, -0.6, 2.7), (0.2, 0.2, 0.2), 'lamp', bevel=0.04)
+    box(root, 'Truck_Bed', (0, 0.95, 1.48), (2.1, 2.4, 0.44), 'machine_yellow', bevel=0.1)
+    for side in (-1, 1):
+        box(root, 'Truck_BedSide_%s' % side, (side * 0.99, 0.95, 1.83),
+            (0.12, 2.4, 0.75), 'machine_yellow', bevel=0.04)
+        for rib in (-0.4, 0.4):
+            box(root, 'Truck_BedRib_%s_%s' % (side, rib), (side * 1.06, 0.95 + rib, 1.83),
+                (0.07, 0.12, 0.7), 'deep_red', bevel=0.02)
+    box(root, 'Truck_Tailgate', (0, 2.18, 1.83), (2.1, 0.12, 0.75), 'machine_yellow', bevel=0.04)
+    for index in range(-2, 3):
+        cyl(root, 'Truck_Bale_%d' % index, (index * 0.38, 1.05, 2.05),
+            (0.62, 0.62, 0.68), 'hay', (0, math.pi / 2, 0), bake=True)
+    wheel(root, 'Wheel_FL', -1.03, -1.4, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_FR', 1.03, -1.4, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_RL', -1.03, 1.3, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_RR', 1.03, 1.3, 0.5, 0.5, 0.3)
 
 
 def hauler(root):
-    box(root, 'Hauler_Cab', (0, -1.9, 1.95), (2.0, 1.8, 1.5), 'paint_white', bevel=0.14)
-    box(root, 'Hauler_Window', (0, -2.83, 2.05), (1.6, 0.08, 0.8), 'glass', bevel=0.03)
-    box(root, 'Hauler_Hood', (0, -2.85, 1.3), (1.8, 0.9, 0.8), 'machine_yellow', bevel=0.12)
-    box(root, 'Hauler_Chassis', (0, 0.2, 1.0), (2.1, 5.4, 0.7), 'machine_yellow', bevel=0.12)
-    box(root, 'Hauler_Bed', (0, 0.7, 1.5), (2.2, 3.6, 0.5), 'galvanized', bevel=0.1)
+    box(root, 'Hauler_Chassis', (0, 0.2, 1.0), (2.15, 5.6, 0.72), 'machine_yellow', bevel=0.12)
+    box(root, 'Hauler_Engine', (0, -2.5, 1.3), (1.8, 1.0, 0.8), 'steel', bevel=0.08)
+    box(root, 'Hauler_Cab', (0, -1.95, 2.02), (2.02, 1.85, 1.52), 'paint_white', bevel=0.14)
+    box(root, 'Hauler_Window', (0, -2.9, 2.12), (1.64, 0.08, 0.84), 'glass', bevel=0.03)
     for side in (-1, 1):
-        box(root, 'Hauler_Side_%s' % side, (side * 1.05, 0.7, 2.0),
-            (0.12, 3.6, 1.2), 'machine_red', bevel=0.04)
-    box(root, 'Hauler_Tail', (0, 2.5, 2.0), (2.2, 0.12, 1.2), 'machine_red', bevel=0.04)
-    box(root, 'Hauler_Load', (0, 0.7, 2.05), (1.95, 3.4, 0.7), 'silage_yellow', bevel=0.12)
-    wheel(root, 'Wheel_FL', -1.05, -2.1, 0.5, 0.5, 0.3)
-    wheel(root, 'Wheel_FR', 1.05, -2.1, 0.5, 0.5, 0.3)
-    wheel(root, 'Wheel_RL', -1.05, 1.4, 0.5, 0.5, 0.3)
-    wheel(root, 'Wheel_RR', 1.05, 1.4, 0.5, 0.5, 0.3)
+        box(root, 'Hauler_SideWindow_%s' % side, (side * 1.03, -1.85, 2.16),
+            (0.07, 1.2, 0.78), 'glass', bevel=0.02)
+        box(root, 'Hauler_MirrorArm_%s' % side, (side * 1.1, -2.6, 2.5),
+            (0.44, 0.08, 0.08), 'steel', bevel=0.01)
+        box(root, 'Hauler_Mirror_%s' % side, (side * 1.36, -2.6, 2.56),
+            (0.16, 0.3, 0.24), 'glass', bevel=0.03)
+        box(root, 'Hauler_Step_%s' % side, (side * 1.12, -2.4, 0.85),
+            (0.46, 0.7, 0.1), 'galvanized', bevel=0.02)
+        box(root, 'Hauler_Fender_%s' % side, (side * 1.12, -2.0, 1.05),
+            (0.5, 1.5, 0.14), 'machine_yellow', bevel=0.05)
+        sphere(root, 'Hauler_Headlight_%s' % side, (side * 0.72, -3.05, 1.4),
+               (0.28, 0.16, 0.24), 'lamp')
+    box(root, 'Hauler_Grille', (0, -3.06, 1.38), (1.5, 0.12, 0.58), 'galvanized', bevel=0.03)
+    for index in range(-2, 3):
+        box(root, 'Hauler_GrilleBar_%d' % index, (index * 0.28, -3.14, 1.38),
+            (0.07, 0.06, 0.5), 'steel', bevel=0.01)
+    cyl(root, 'Hauler_Exhaust', (0.8, -2.6, 2.55), (0.15, 0.15, 1.5), 'steel')
+    box(root, 'Hauler_Beacon', (0.55, -1.4, 2.95), (0.2, 0.2, 0.2), 'lamp', bevel=0.04)
+    box(root, 'Hauler_CabRoof', (0, -1.95, 2.86), (2.2, 2.0, 0.16), 'machine_yellow', bevel=0.06)
+    box(root, 'Hauler_Bed', (0, 0.8, 1.52), (2.25, 3.8, 0.52), 'galvanized', bevel=0.1)
+    for side in (-1, 1):
+        box(root, 'Hauler_Side_%s' % side, (side * 1.1, 0.8, 2.08),
+            (0.14, 3.8, 1.25), 'machine_red', bevel=0.04)
+        for rib in (-1.1, 0, 1.1):
+            box(root, 'Hauler_Rib_%s_%s' % (side, rib), (side * 1.19, 0.8 + rib, 2.08),
+                (0.08, 0.14, 1.15), 'deep_red', bevel=0.02)
+    box(root, 'Hauler_Tail', (0, 2.75, 2.08), (2.25, 0.14, 1.25), 'machine_red', bevel=0.04)
+    box(root, 'Hauler_Load', (0, 0.8, 2.12), (2.0, 3.5, 0.72), 'silage_yellow', bevel=0.12)
+    for index in range(-2, 3):
+        sphere(root, 'Hauler_LoadLump_%d' % index, (index * 0.62, 1.2, 2.48),
+               (0.5, 0.44, 0.2), 'hay' if index % 2 else 'silage_yellow')
+    box(root, 'Hauler_Ramp', (0, 2.95, 0.95), (2.0, 0.5, 0.18),
+        'steel', rot=(0.5, 0, 0), bevel=0.04)
+    for side in (-1, 1):
+        box(root, 'Hauler_RearLight_%s' % side, (side * 0.95, 2.84, 1.72),
+            (0.2, 0.1, 0.16), 'lamp', bevel=0.02)
+    wheel(root, 'Wheel_FL', -1.08, -2.25, 0.52, 0.52, 0.3)
+    wheel(root, 'Wheel_FR', 1.08, -2.25, 0.52, 0.52, 0.3)
+    wheel(root, 'Wheel_RL', -1.08, 1.55, 0.56, 0.56, 0.32)
+    wheel(root, 'Wheel_RR', 1.08, 1.55, 0.56, 0.56, 0.32)
 
 
 def chopper(root):
-    box(root, 'Chopper_Body', (0, 0, 1.4), (2.2, 3.6, 1.7), 'machine_red', bevel=0.16)
-    box(root, 'Chopper_Cabin', (-0.1, -1.0, 2.85), (1.7, 1.5, 1.5), 'paint_white', bevel=0.14)
-    box(root, 'Chopper_WindowFront', (-0.1, -1.78, 2.9), (1.4, 0.08, 1.05), 'glass', bevel=0.02)
-    box(root, 'Chopper_CabinRoof', (-0.1, -1.0, 3.68), (1.95, 1.7, 0.16), 'machine_red', bevel=0.05)
-    box(root, 'Chopper_Header', (0, -2.8, 0.9), (4.8, 0.9, 0.45), 'machine_yellow', bevel=0.06)
+    box(root, 'Chopper_Chassis', (0, 0, 1.0), (2.25, 3.9, 0.75), 'steel', bevel=0.12)
+    box(root, 'Chopper_Body', (0, 0.05, 1.6), (2.3, 3.8, 1.7), 'machine_red', bevel=0.16)
+    box(root, 'Chopper_Engine', (0, 1.35, 2.55), (2.0, 1.35, 0.95), 'machine_red', bevel=0.12)
+    box(root, 'Chopper_EngineGrille', (0, 2.05, 2.5), (1.5, 0.12, 0.65),
+        'galvanized', bevel=0.03)
+    glazed_cab(root, 'Chopper', -0.1, -1.05, 2.2, 1.74, 1.55, 1.5, 'paint_white')
+    box(root, 'Chopper_Header', (0, -2.85, 0.92), (4.9, 0.95, 0.48),
+        'machine_yellow', bevel=0.07)
+    box(root, 'Chopper_HeaderBack', (0, -2.32, 1.15), (4.6, 0.3, 0.65),
+        'machine_yellow', bevel=0.05)
     for index in range(-5, 6):
-        box(root, 'Chopper_Tooth_%d' % index, (index * 0.44, -3.2, 0.95),
+        cone(root, 'Chopper_Snout_%d' % index, (index * 0.44, -3.45, 0.88),
+             (0.34, 0.34, 0.85), 'machine_yellow', (math.pi / 2, 0, 0))
+        box(root, 'Chopper_Tooth_%d' % index, (index * 0.44, -3.15, 0.92),
             (0.1, 0.7, 0.5), 'galvanized', bevel=0.02)
-    cyl(root, 'Chopper_Reel', (0, -2.95, 1.55), (4.5, 0.26, 0.26),
+    cyl(root, 'Chopper_Reel', (0, -3.0, 1.58), (4.6, 0.26, 0.26),
         'galvanized', (0, math.pi / 2, 0), bake=True)
-    cyl(root, 'Chopper_Spout', (0.8, 0.4, 3.55), (0.5, 0.5, 3.0),
-        'machine_red', (0.34, 0.0, -0.34))
-    box(root, 'Chopper_SpoutTip', (1.4, 0.9, 4.85), (0.8, 0.6, 0.3), 'galvanized', bevel=0.05)
-    box(root, 'Chopper_Beacon', (-0.6, 1.2, 3.85), (0.2, 0.2, 0.2), 'lamp', bevel=0.04)
-    wheel(root, 'Wheel_FL', -1.1, -1.0, 0.48, 0.48, 0.3)
-    wheel(root, 'Wheel_FR', 1.1, -1.0, 0.48, 0.48, 0.3)
-    wheel(root, 'Wheel_RL', -1.25, 1.1, 0.85, 0.85, 0.42)
-    wheel(root, 'Wheel_RR', 1.25, 1.1, 0.85, 0.85, 0.42)
+    for index in range(-4, 5):
+        box(root, 'Chopper_ReelBat_%d' % index, (index * 0.52, -3.0, 1.9),
+            (0.09, 0.14, 0.62), 'dark_wood', bevel=0.01)
+    box(root, 'Chopper_FeederHouse', (0, -2.05, 1.5), (1.6, 1.05, 0.95),
+        'machine_red', bevel=0.08)
+    cyl(root, 'Chopper_Spout', (0.85, 0.45, 3.62), (0.52, 0.52, 3.1),
+        'machine_red', (0.34, 0, -0.34))
+    cyl(root, 'Chopper_SpoutJoint', (0.42, 0.05, 2.62), (0.62, 0.62, 0.6),
+        'deep_red')
+    box(root, 'Chopper_SpoutTip', (1.48, 1.0, 4.9), (0.85, 0.65, 0.32),
+        'galvanized', bevel=0.05)
+    box(root, 'Chopper_Beacon', (-0.6, 1.2, 4.02), (0.2, 0.2, 0.2), 'lamp', bevel=0.04)
+    for side in (-1, 1):
+        box(root, 'Chopper_MirrorArm_%s' % side, (side * 0.95, -0.7, 3.05),
+            (0.42, 0.08, 0.08), 'steel', bevel=0.01)
+        box(root, 'Chopper_Mirror_%s' % side, (side * 1.2, -0.7, 3.1),
+            (0.16, 0.28, 0.24), 'glass', bevel=0.03)
+        for step, step_z in enumerate((0.65, 1.05, 1.45)):
+            box(root, 'Chopper_Step_%s_%d' % (side, step), (side * 1.15, -0.5, step_z),
+                (0.42, 0.6, 0.1), 'galvanized', bevel=0.02)
+        box(root, 'Chopper_Fender_%s' % side, (side * 1.18, 1.15, 1.62),
+            (0.6, 2.0, 0.16), 'machine_red', bevel=0.07)
+        box(root, 'Chopper_RearLight_%s' % side, (side * 0.85, 1.98, 1.55),
+            (0.2, 0.1, 0.16), 'lamp', bevel=0.02)
+    wheel(root, 'Wheel_FL', -1.12, -1.05, 0.5, 0.5, 0.32)
+    wheel(root, 'Wheel_FR', 1.12, -1.05, 0.5, 0.5, 0.32)
+    wheel(root, 'Wheel_RL', -1.28, 1.15, 0.88, 0.88, 0.44)
+    wheel(root, 'Wheel_RR', 1.28, 1.15, 0.88, 0.88, 0.44)
 
 
 MODELS = [
