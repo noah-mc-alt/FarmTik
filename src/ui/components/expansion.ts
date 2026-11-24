@@ -6,7 +6,7 @@ import type {
   SiloState,
 } from '../../types';
 import { button, el, icon } from '../dom';
-import { CROP_LABEL, EXPANSION_LABEL, clamp01, fmtPercent, fmtValue } from '../format';
+import { CROP_LABEL, EXPANSION_LABEL, clamp01, fmtCredits, fmtPercent, fmtValue } from '../format';
 
 export interface ExpansionPanel {
   el: HTMLElement;
@@ -157,9 +157,13 @@ export function createExpansionPanel(): ExpansionPanel {
       }
       const done = goal.target > 0 ? clamp01(goal.progress / goal.target) : goal.status === 'completed' ? 1 : 0;
       row.fill.style.width = `${(done * 100).toFixed(1)}%`;
-      // GoalProgress carries no reward amount — never invent one.
-      row.meta.textContent = `${fmtValue(goal.progress)} / ${fmtValue(goal.target)} · Belohnung: k. A.`;
-      row.meta.title = 'GoalProgress enthält keinen Belohnungsbetrag';
+      const reward = Number.isFinite(goal.rewardCredits) && goal.rewardCredits !== undefined
+        ? fmtCredits(goal.rewardCredits)
+        : 'k. A.';
+      row.meta.textContent = `${fmtValue(goal.progress)} / ${fmtValue(goal.target)} · Belohnung: ${reward}`;
+      row.meta.title = goal.rewardCredits === undefined
+        ? 'Für dieses Ziel ist keine Belohnung hinterlegt'
+        : `Belohnung: ${fmtCredits(goal.rewardCredits)}`;
     }
     for (const [id, row] of goalRows) {
       if (!seenGoals.has(id)) {

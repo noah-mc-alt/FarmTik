@@ -84,6 +84,8 @@ export interface Simulation {
    * existing field, machine and job state is left untouched.
    */
   addField(seed: FieldSeed): void;
+  /** Apply an external credit reward (e.g. a completed expansion goal). */
+  addCredits(amount: number): void;
   readonly simulatedAtMs: number;
 }
 

@@ -184,6 +184,11 @@ class SimulationImpl implements Simulation {
     this.fields.push(createFieldState(seed, this.timings));
   }
 
+  addCredits(amount: number): void {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.credits += amount;
+  }
+
   private emit(type: string, payload: unknown): void {
     this.events.push({ type, atMs: this.timeMs, payload });
   }

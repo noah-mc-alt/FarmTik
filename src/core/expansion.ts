@@ -294,6 +294,7 @@ export function createExpansionSystem(
         progress: 0,
         target: goal.target,
         status: 'active',
+        rewardCredits: goal.rewardCredits,
       })),
       fields: [],
       silos: [],

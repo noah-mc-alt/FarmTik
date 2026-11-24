@@ -132,6 +132,8 @@ export interface GoalProgress {
   target: number;
   status: 'active' | 'completed';
   completedAtMs?: number;
+  /** Reward for completing this goal; shown in the dashboard. */
+  rewardCredits?: number;
 }
 
 export interface SiloState {
