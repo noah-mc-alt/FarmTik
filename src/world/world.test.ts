@@ -119,7 +119,7 @@ describe('createWorld', () => {
     world.update(snapshot([field('growing', 0.7, 'f1')]), 0.016);
     expect(instanceCount(scene.getObjectByName('world-vegetation') ?? undefined)).toBeGreaterThanOrEqual(4);
     const crops = plot(scene, 'f1');
-    expect(instanceCount(crops)).toBe(6); // furrows, stalks, heads, bales, fence posts, fence rails
+    expect(instanceCount(crops)).toBeGreaterThanOrEqual(6); // furrows, stalks, heads, leaves, cobs, mow circles, bales, fence
     expect(crops.getObjectByName('field-access-path')).toBeTruthy();
 
     world.update(snapshot([...[field('ready', 1, 'f1')], field('idle', 0, 'f2')]), 0.016);

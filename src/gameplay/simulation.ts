@@ -32,10 +32,14 @@ import type {
 } from './types';
 
 export function createDefaultFields(): FieldSeed[] {
+  // 60 x 50 m plots on the two lanes north of the yard; see the binding
+  // layout in TEAM_TASKS: extension fields continue at z = 142 / 206.
+  const size = { width: 60, depth: 50 };
   return [
-    { id: 'field-a', name: 'North Wheat', crop: 'wheat', bounds: { x: 18, z: -8, width: 12, depth: 10 } },
-    { id: 'field-b', name: 'East Corn', crop: 'corn', bounds: { x: 18, z: 10, width: 12, depth: 10 } },
-    { id: 'field-c', name: 'South Grass', crop: 'grass', bounds: { x: -18, z: 10, width: 12, depth: 10 } },
+    { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: -66, z: 14, ...size }, stage: 'ready', progress: 0.9 },
+    { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 2, z: 14, ...size }, stage: 'idle' },
+    { id: 'field-c', name: 'West-Gras', crop: 'grass', bounds: { x: -66, z: 78, ...size }, stage: 'growing', progress: 0.5 },
+    { id: 'field-d', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 2, z: 78, ...size }, stage: 'idle' },
   ];
 }
 
@@ -77,8 +81,9 @@ function createFieldState(seed: FieldSeed, timings: FieldTimings): FieldState {
 }
 
 /** Serpentine work path: alternating passes along X, stepping forward in Z. */
-function serpentinePath(bounds: FieldBounds, rowCount = 8): Vec3[] {
-  const rows = Math.max(2, Math.min(16, rowCount));
+export function serpentinePath(bounds: FieldBounds, rowCount?: number): Vec3[] {
+  // A 50 m deep plot gets 17 narrow passes; keep small test plots at 8.
+  const rows = Math.max(8, Math.min(18, Math.round(rowCount ?? bounds.depth / 3)));
   const inset = Math.min(2.5, Math.min(bounds.width, bounds.depth) * 0.12);
   const x0 = bounds.x + inset;
   const x1 = bounds.x + bounds.width - inset;
