@@ -63,6 +63,19 @@ function initialElapsed(field: FieldState, progress: number | undefined, timings
   }
 }
 
+function createFieldState(seed: FieldSeed, timings: FieldTimings): FieldState {
+  const field: FieldState = {
+    id: seed.id,
+    name: seed.name,
+    crop: seed.crop,
+    bounds: { ...seed.bounds },
+    stage: seed.stage ?? 'idle',
+    stageElapsedMs: 0,
+  };
+  field.stageElapsedMs = initialElapsed(field, seed.progress, timings);
+  return field;
+}
+
 /** Serpentine work path: alternating passes along X, stepping forward in Z. */
 function serpentinePath(bounds: FieldBounds, rowCount = 8): Vec3[] {
   const rows = Math.max(2, Math.min(16, rowCount));
@@ -134,18 +147,13 @@ class SimulationImpl implements Simulation {
     this.autoPlan = config.autoPlan ?? true;
 
     const fieldSeeds = config.fields && config.fields.length > 0 ? config.fields : createDefaultFields();
-    this.fields = fieldSeeds.map((seed) => {
-      const field: FieldState = {
-        id: seed.id,
-        name: seed.name,
-        crop: seed.crop,
-        bounds: { ...seed.bounds },
-        stage: seed.stage ?? 'idle',
-        stageElapsedMs: 0,
-      };
-      field.stageElapsedMs = initialElapsed(field, seed.progress, this.timings);
-      return field;
+    const seenFieldIds = new Set<string>();
+    const uniqueFieldSeeds = fieldSeeds.filter((seed) => {
+      if (seenFieldIds.has(seed.id)) return false;
+      seenFieldIds.add(seed.id);
+      return true;
     });
+    this.fields = uniqueFieldSeeds.map((seed) => createFieldState(seed, this.timings));
 
     const machineSeeds = config.machines && config.machines.length > 0 ? config.machines : createDefaultMachines();
     this.machines = machineSeeds.map((seed) => ({
@@ -166,6 +174,14 @@ class SimulationImpl implements Simulation {
 
   get simulatedAtMs(): number {
     return this.timeMs;
+  }
+
+  addField(seed: FieldSeed): void {
+    if (this.fieldById(seed.id)) return;
+    // Appending is enough: FieldDemand, FarmAI and FieldWork all read this
+    // array every tick, and assignMachine builds the serpentine path from
+    // the field bounds, so no existing state has to be rebuilt.
+    this.fields.push(createFieldState(seed, this.timings));
   }
 
   private emit(type: string, payload: unknown): void {
