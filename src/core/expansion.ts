@@ -41,9 +41,9 @@ export const DEFAULT_EXPANSION_GOALS: GoalDefinition[] = [
     plan: {
       name: 'Feld 5 · Weizen',
       crop: 'wheat',
-      width: 40,
-      depth: 30,
-      anchor: { x: 6, y: 0, z: 94 },
+      width: 60,
+      depth: 50,
+      anchor: { x: -66, y: 0, z: 142 },
     } satisfies FieldExpansionPlan,
   },
   {
@@ -70,9 +70,9 @@ export const DEFAULT_EXPANSION_GOALS: GoalDefinition[] = [
     plan: {
       name: 'Feld 6 · Mais',
       crop: 'corn',
-      width: 40,
-      depth: 30,
-      anchor: { x: 56, y: 0, z: 94 },
+      width: 60,
+      depth: 50,
+      anchor: { x: 2, y: 0, z: 142 },
     } satisfies FieldExpansionPlan,
   },
   {
@@ -107,9 +107,9 @@ export const DEFAULT_EXPANSION_GOALS: GoalDefinition[] = [
     plan: {
       name: 'Feld 7 · Gras',
       crop: 'grass',
-      width: 40,
-      depth: 30,
-      anchor: { x: 6, y: 0, z: 134 },
+      width: 60,
+      depth: 50,
+      anchor: { x: -66, y: 0, z: 206 },
     } satisfies FieldExpansionPlan,
   },
 ];
