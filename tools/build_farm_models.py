@@ -196,17 +196,52 @@ def wheel(root, name, x, y, z, radius, width):
         (0.06, radius * 0.95, radius * 0.95), 'steel', sideways, bake=True)
 
 
+def gable_end(root, name, cx, cy, eave_z, width, rise, mat='aged_wood', thickness=0.24):
+    """A filled triangular wall closing one end of a gable roof."""
+    half = width / 2.0
+    y0 = cy - thickness / 2.0
+    y1 = cy + thickness / 2.0
+    vertices = [
+        (cx - half, y0, eave_z), (cx + half, y0, eave_z), (cx, y0, eave_z + rise),
+        (cx - half, y1, eave_z), (cx + half, y1, eave_z), (cx, y1, eave_z + rise),
+    ]
+    # Both outward faces plus the three thin edges form a closed prism.
+    faces = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
+    mesh = bpy.data.meshes.new(name + '_Mesh')
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = root
+    obj.data.materials.append(material(mat))
+    return obj
+
+
 def gable_roof(root, name, cx, cy, z, width, length, mat='roof'):
-    """Two sloped panels meeting at a ridge running along Y."""
+    """Two opposite-sloped panels meeting at a ridge along Y, gables closed.
+
+    Contract shared with src/world/structures.ts: ridge above eave, both gable
+    ends filled, slopes of opposite sign, panels overhanging the eaves.
+    """
     half = width / 2.0
     rise = width * 0.22
     slope = math.atan2(rise, half)
-    panel = math.hypot(half, rise) + 0.4
-    angle = slope if False else slope
-    left = box(root, name + '_Left', (cx - half / 2, cy, z + rise / 2),
-               (panel, length, 0.36), mat, rot=(0.0, angle, 0.0), bevel=0.03)
-    right = box(root, name + '_Right', (cx + half / 2, cy, z + rise / 2),
-                (panel, length, 0.36), mat, rot=(0.0, -angle, 0.0), bevel=0.03)
+    overhang = 0.6
+    panel = math.hypot(half, rise) + overhang
+    cover = length + overhang * 2.0
+    # Blender Y-rotation lowers +X for a positive angle, so the left panel
+    # needs a NEGATIVE angle for its inner edge to climb to the ridge.
+    left = box(root, name + '_Left', (cx - half / 2.0, cy, z + rise / 2.0),
+               (panel, cover, 0.36), mat, rot=(0.0, -slope, 0.0), bevel=0.03)
+    right = box(root, name + '_Right', (cx + half / 2.0, cy, z + rise / 2.0),
+                (panel, cover, 0.36), mat, rot=(0.0, slope, 0.0), bevel=0.03)
+    for end, offset in (('Front', -length / 2.0), ('Back', length / 2.0)):
+        gable_end(root, name + '_Gable' + end, cx, cy + offset, z, width, rise)
+    box(root, name + '_Ridge', (cx, cy, z + rise + 0.14),
+        (0.62, cover + 0.3, 0.34), 'galvanized', bevel=0.04)
+    for side in (-1, 1):
+        box(root, name + '_Eave_%s' % side, (cx + side * half, cy, z - 0.04),
+            (0.34, cover, 0.3), 'galvanized', bevel=0.03)
     return left, right
 
 
@@ -294,7 +329,6 @@ def barn(root):
     box(root, 'Barn_Foundation', (0, 0, 0.35), (16.6, 12.6, 0.7), 'concrete_grit', bevel=0.06)
     box(root, 'Barn_Body', (0, 0, 3.5), (16, 12, 6.3), 'barn_red', bevel=0.12)
     gable_roof(root, 'Barn_Roof', 0, 0, 6.7, 17.4, 13.4, 'roof_rust')
-    box(root, 'Barn_Ridge', (0, 0, 9.25), (0.7, 13.6, 0.4), 'galvanized', bevel=0.06)
     for side in (-1, 1):
         box(root, 'Barn_Gutter_%s' % side, (side * 8.7, 0, 6.5),
             (0.32, 13.4, 0.32), 'galvanized', bevel=0.04)
@@ -318,8 +352,8 @@ def barn(root):
             (1.5, 0.06, 0.08), 'paint_white', bevel=0.01)
     box(root, 'Barn_Hayloft', (0, 6.15, 8.0), (2.4, 0.18, 1.6), 'dark_wood', bevel=0.05)
     box(root, 'Barn_HayloftBeam', (0, 6.28, 8.8), (2.8, 0.2, 0.18), 'aged_wood', bevel=0.03)
-    box(root, 'Barn_Cupola', (0, 0, 9.6), (1.5, 1.5, 1.3), 'aged_wood', bevel=0.08)
-    cone(root, 'Barn_CupolaRoof', (0, 0, 10.45), (2.0, 2.0, 0.9), 'roof_rust')
+    box(root, 'Barn_Cupola', (0, 0, 10.9), (1.5, 1.5, 1.3), 'aged_wood', bevel=0.08)
+    cone(root, 'Barn_CupolaRoof', (0, 0, 11.75), (2.0, 2.0, 0.9), 'roof_rust')
     cone(root, 'Barn_Vent', (-5.4, 0, 9.0), (0.8, 0.8, 0.7), 'galvanized')
 
 
@@ -330,7 +364,6 @@ def farmhouse(root):
         box(root, 'House_Beam_%s' % side, (side * 5.15, 0, 2.6),
             (0.22, 9.1, 4.8), 'aged_wood', bevel=0.04)
     gable_roof(root, 'House_Roof', 0, 0, 4.95, 11.8, 10.2, 'roof_rust')
-    box(root, 'House_Ridge', (0, 0, 7.6), (0.5, 10.4, 0.3), 'galvanized', bevel=0.04)
     box(root, 'House_Door', (0, 4.62, 1.0), (1.9, 0.18, 2.7), 'dark_wood', bevel=0.06)
     box(root, 'House_DoorKnob', (0.65, 4.76, 1.0), (0.14, 0.12, 0.14), 'lamp', bevel=0.03)
     for side in (-1, 1):
@@ -410,8 +443,7 @@ def windmill(root):
 
 def cow_barn(root):
     box(root, 'CowBarn_Floor', (0, 0, 0.16), (18, 11, 0.32), 'concrete_grit', bevel=0.04)
-    box(root, 'CowBarn_Roof', (0, 0, 4.7), (19.5, 12.5, 0.5), 'roof_rust', bevel=0.06)
-    box(root, 'CowBarn_Ridge', (0, 0, 5.05), (0.5, 12.7, 0.22), 'galvanized', bevel=0.03)
+    gable_roof(root, 'CowBarn_Roof', 0, 0, 4.7, 19.5, 12.5, 'roof_rust')
     for x in (-8.4, -4.2, 0, 4.2, 8.4):
         for y in (-5.0, 5.0):
             box(root, 'CowBarn_Post_%s_%s' % (x, y), (x, y, 2.3),
