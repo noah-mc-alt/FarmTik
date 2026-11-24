@@ -59,6 +59,11 @@ function stepPrimary(m: MachineState, ctx: MachineStepContext, result: MachineSt
       setStatus(m, 'offline', result);
       return;
     }
+    const target = ctx.targetForJob(jobId);
+    if (target) {
+      setRouteTo(m, target);
+      advanceRoute(m, moveBudget(m, ctx), ctx.config.arrivalRadius);
+    }
     const duration = Math.max(1, ctx.durationForJob(jobId));
     const previous = ctx.progressForJob(jobId) ?? 0;
     const next = Math.min(1, previous + ctx.dtMs / duration);

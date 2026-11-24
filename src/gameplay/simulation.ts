@@ -1,5 +1,6 @@
 import type {
   DomainEvent,
+  FieldBounds,
   FieldSnapshot,
   FieldStage,
   GameCommand,
@@ -62,6 +63,32 @@ function initialElapsed(field: FieldState, progress: number | undefined, timings
   }
 }
 
+/** Serpentine work path: alternating passes along X, stepping forward in Z. */
+function serpentinePath(bounds: FieldBounds, rowCount = 8): Vec3[] {
+  const rows = Math.max(2, Math.min(16, rowCount));
+  const inset = Math.min(2.5, Math.min(bounds.width, bounds.depth) * 0.12);
+  const x0 = bounds.x + inset;
+  const x1 = bounds.x + bounds.width - inset;
+  const z0 = bounds.z + inset;
+  const z1 = bounds.z + bounds.depth - inset;
+  const path: Vec3[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    const z = rows === 1 ? (z0 + z1) / 2 : z0 + ((z1 - z0) * row) / (rows - 1);
+    const forward = row % 2 === 0;
+    path.push({ x: forward ? x0 : x1, y: 0, z });
+    path.push({ x: forward ? x1 : x0, y: 0, z });
+  }
+  return path;
+}
+
+function pathLength(path: Vec3[]): number {
+  let total = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    total += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+  }
+  return total;
+}
+
 class SimulationImpl implements Simulation {
   private timeMs = 0;
   private paused = false;
@@ -72,10 +99,13 @@ class SimulationImpl implements Simulation {
   private readonly fields: FieldState[];
   private readonly machines: MachineState[];
   private jobs: JobState[] = [];
+  private readonly workPaths = new Map<string, Vec3[]>();
+  private readonly workLengths = new Map<string, number>();
   private readonly machineConfig: MachineConfig;
   private readonly timings: FieldTimings;
   private readonly economy: EconomyConfig;
   private readonly jobDurations: Record<JobKind, number>;
+  private readonly usePathDuration: boolean;
   private readonly tickMs: number;
   private readonly autoPlan: boolean;
 
@@ -97,7 +127,8 @@ class SimulationImpl implements Simulation {
       jobRewards: { ...DEFAULT_ECONOMY.jobRewards, ...(config.economy?.jobRewards ?? {}) },
       cropYield: { ...DEFAULT_ECONOMY.cropYield, ...(config.economy?.cropYield ?? {}) },
     };
-    this.jobDurations = { ...JOB_DURATIONS_MS, ...(config.jobDurationsMs ?? {}) };
+    this.jobDurations = { ...JOB_DURATIONS_MS, ...config.jobDurationsMs };
+    this.usePathDuration = config.jobDurationsMs === undefined;
     this.tickMs = Math.max(1, config.tickMs ?? 50);
     this.credits = config.credits ?? 200;
     this.autoPlan = config.autoPlan ?? true;
@@ -164,12 +195,17 @@ class SimulationImpl implements Simulation {
 
   private targetForField(fieldId: string): Vec3 | undefined {
     const field = this.fieldById(fieldId);
-    return field ? fieldCenter(field) : undefined;
+    if (!field) return undefined;
+    return { x: field.bounds.x + 2.5, y: 0, z: field.bounds.z + 2.5 };
   }
 
   private targetForJob(jobId: string): Vec3 | undefined {
     const job = this.jobById(jobId);
-    return job ? this.targetForField(job.fieldId) : undefined;
+    if (!job) return undefined;
+    const path = this.workPaths.get(jobId);
+    if (!path || path.length === 0) return this.targetForField(job.fieldId);
+    const index = Math.min(path.length - 1, Math.max(0, Math.floor(job.progress * path.length)));
+    return path[index];
   }
 
   private peer(machine: MachineState): MachinePeer {
@@ -184,12 +220,18 @@ class SimulationImpl implements Simulation {
   }
 
   private assignMachine(machine: MachineState, job: JobState, target: Vec3): void {
+    const field = this.fieldById(job.fieldId);
+    const path = field ? serpentinePath(field.bounds) : [];
+    if (path.length > 0) {
+      this.workPaths.set(job.id, path);
+      this.workLengths.set(job.id, pathLength(path));
+    }
     job.status = 'active';
     job.machineId = machine.id;
     job.progress = 0;
     machine.jobId = job.id;
     machine.intent = 'job';
-    setRouteTo(machine, target);
+    setRouteTo(machine, path[0] ?? target);
     if (machine.status !== 'routing') {
       machine.status = 'routing';
       this.emitMachine(machine.id, 'routing');
@@ -241,6 +283,8 @@ class SimulationImpl implements Simulation {
     }
     job.status = 'done';
     job.progress = 1;
+    this.workPaths.delete(jobId);
+    this.workLengths.delete(jobId);
   }
 
   private pruneJobs(): void {
@@ -273,6 +317,10 @@ class SimulationImpl implements Simulation {
           machines: this.machines.map((m) => this.peer(m)),
           targetForJob: (id) => this.targetForJob(id),
           durationForJob: (id) => {
+            if (this.usePathDuration) {
+              const length = this.workLengths.get(id);
+              if (length && length > 0) return Math.max(1500, length / this.machineConfig.speedUnitsPerMs);
+            }
             const job = this.jobById(id);
             return job ? this.jobDurations[job.kind] : JOB_DURATIONS_MS.cultivate;
           },

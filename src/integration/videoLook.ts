@@ -136,9 +136,9 @@ export function createVideoLook(
 
   // Pale gravel lanes form the regular grid seen in the stream.
   const lanes: Array<[number, number, number, number]> = [
-    [4, 39, 3.2, 70], [28, 39, 3.2, 70], [52, 39, 3.2, 70], [-20, 39, 3.2, 70],
-    [16, 8, 112, 3.2], [16, 28, 112, 3.2], [16, 48, 112, 3.2], [16, 68, 112, 3.2],
-    [16, 2, 112, 6],
+    [2, 49, 3.6, 88], [50, 49, 3.6, 88], [98, 49, 3.6, 88],
+    [50, 10, 106, 3.6], [50, 48, 106, 3.6], [50, 86, 106, 3.6],
+    [50, 2, 106, 7],
   ];
   for (const [x, z, w, d] of lanes) {
     const y = groundHeight(x, z);

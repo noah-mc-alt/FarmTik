@@ -20,12 +20,10 @@ import { createStreamOverlay } from './streamOverlay';
 
 /** Field grid aligned with the pale gravel lanes of the reference video. */
 const VIDEO_FIELDS: FieldSeed[] = [
-  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 8, z: 12, width: 18, depth: 14 }, stage: 'ready', progress: 0.9 },
-  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 30, z: 12, width: 18, depth: 14 }, stage: 'idle' },
-  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 8, z: 30, width: 18, depth: 14 }, stage: 'growing', progress: 0.5 },
-  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 30, z: 30, width: 18, depth: 14 }, stage: 'idle' },
-  { id: 'field-e', name: 'West-Weizen', crop: 'wheat', bounds: { x: 8, z: 50, width: 18, depth: 14 }, stage: 'ready', progress: 0.8 },
-  { id: 'field-f', name: 'West-Mais', crop: 'corn', bounds: { x: 30, z: 50, width: 18, depth: 14 }, stage: 'idle' },
+  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 6, z: 14, width: 40, depth: 30 }, stage: 'ready', progress: 0.9 },
+  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 56, z: 14, width: 40, depth: 30 }, stage: 'idle' },
+  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 6, z: 54, width: 40, depth: 30 }, stage: 'growing', progress: 0.5 },
+  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 56, z: 54, width: 40, depth: 30 }, stage: 'idle' },
 ];
 
 function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'connected' {
@@ -47,7 +45,7 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const viewHeight = 100;
+      const viewHeight = 120;
       const camera = new THREE.OrthographicCamera(
         (-viewHeight * width) / height / 2,
         (viewHeight * width) / height / 2,
@@ -56,8 +54,8 @@ export function registerModules(app: FarmTikApp): void {
         0.5,
         900
       );
-      camera.position.set(44, 112, 70);
-      camera.lookAt(12, 0, 14);
+      camera.position.set(56, 132, 102);
+      camera.lookAt(40, 0, 34);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -70,7 +68,7 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(12, 0, 14);
+      controls.target.set(40, 0, 34);
       controls.minZoom = 0.5;
       controls.maxZoom = 3.2;
       controls.maxPolarAngle = Math.PI * 0.42;
@@ -135,6 +133,7 @@ export function registerModules(app: FarmTikApp): void {
       const simulation = createSimulation({
         tickMs: ctx.loop.stepMs,
         credits: persisted.credits,
+        machine: { speedUnitsPerMs: 0.0075 },
         ...(persisted.fields.length > 0 ? { fields: persisted.fields } : { fields: VIDEO_FIELDS }),
         ...(persisted.machines.length > 0 ? { machines: persisted.machines } : {}),
       });

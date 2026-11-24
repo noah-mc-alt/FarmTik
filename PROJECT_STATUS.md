@@ -36,7 +36,7 @@ All five worked in isolated worktrees with disjoint file ownership; no merge con
 - `src/integration/machineView.ts`: procedural, snapshot-driven meshes for all five machine kinds (chassis, cabin, wheels, implements, status lamp). Closes the gap between Miso's headless simulation and Panko's world, which contains no vehicle meshes.
 - `src/integration/videoTextures.ts` + `videoLook.ts`: canvas-generated grass, crop, soil, gravel, roof, silo, wall and cow-hide maps derived from the supplied reference video, plus the field grid, gravel lanes, red-roofed shed, silo, windmill, open cattle barn with black-and-white cows and the blue yard truck.
 - `src/integration/streamOverlay.ts` + `stream.css`: stream-style red banner, yellow viewers card, green chat prompt, event strip and projected in-world labels, matched to the reference.
-- Camera switched to a steep orthographic top-down view; the simulation now starts with a six-field grid aligned to the gravel lanes.
+- Camera switched to a steep orthographic top-down view; the simulation starts with four 40x30 m fields in a 2x2 grid. Machines run at 0.0075 units/ms and work whole fields on serpentine paths. UI widgets accept real mouse clicks again.
 - `src/integration/overlay.css`: transparent UI shell and narrower desktop side columns so the 3D world is the visible centrepiece; narrow-screen behaviour left to Clover's responsive rules.
 - `src/core/app.ts`: removed dead auto-discovery code; `src/core/events.ts`: added the typed `world.effectRequested` boundary event.
 
