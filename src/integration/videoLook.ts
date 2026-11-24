@@ -1,9 +1,11 @@
 /**
- * Boss-owned "video look": applies the sampled reference palette and procedural
- * textures to the existing world, then adds the missing yard props.
+ * Boss-owned "video look": video-matched textures plus the tidy farmyard.
+ * Buildings, animals and machines come from a Blender-exported GLB when it is
+ * ready; procedural props stay visible until then as a graceful fallback.
  */
 import * as THREE from 'three';
 import type { FieldSnapshot, GameSnapshot, Vec3 } from '../types';
+import type { FarmModels } from './blenderModels';
 import {
   cowTexture,
   cropTexture,
@@ -37,6 +39,21 @@ const TEXTURE_COLORS: Record<number, 'road' | 'roof' | 'silo' | 'wall' | 'soil'>
   0x4a3524: 'soil',
 };
 
+/** Deliberate, collision-free yard plan: house - barn - cattle shed in a row. */
+const YARD = {
+  apron: { x: 46, z: -13, width: 54, depth: 28 },
+  house: { x: 26, z: -20 },
+  barn: { x: 42, z: -20 },
+  cowBarn: { x: 60, z: -20 },
+  silos: [{ x: 26, z: -8 }, { x: 33, z: -8 }],
+  bunker: { x: 46, z: -7 },
+  windmill: { x: 68, z: -7 },
+  truck: { x: 18, z: -5 },
+  cows: [{ x: 56, z: -10 }, { x: 59, z: -10 }, { x: 62, z: -10 }, { x: 65, z: -10 }],
+  hay: [{ x: 34, z: -12 }, { x: 36, z: -12 }, { x: 38, z: -12 }],
+  flowers: [{ x: 20, z: -7 }, { x: 26, z: -25 }, { x: 55, z: -7 }, { x: 68, z: -12 }],
+};
+
 function box(
   parent: THREE.Object3D,
   material: THREE.Material,
@@ -57,7 +74,8 @@ function box(
 export function createVideoLook(
   scene: THREE.Scene,
   worldRoot: THREE.Group,
-  groundHeight: (x: number, z: number) => number
+  groundHeight: (x: number, z: number) => number,
+  models?: FarmModels | null
 ): VideoLook {
   const maps = [
     grassTexture(), cropTexture(), soilTexture(), roadTexture(),
@@ -95,7 +113,7 @@ export function createVideoLook(
   const cowMaterial = standard(cowMap);
   materials.push(whiteMaterial, darkMaterial, blueMaterial, creamMaterial);
 
-  // Re-skin the existing procedural world with video-matched maps.
+  // Re-skin the procedural world with video-matched maps.
   const replacements = new Map<THREE.Material, THREE.Material>();
   worldRoot.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
@@ -154,6 +172,20 @@ export function createVideoLook(
     }
   }
 
+  // A fenced, gravel-surfaced yard with one clean row of buildings.
+  const { x: ax, z: az, width: aw, depth: ad } = YARD.apron;
+  const ay = groundHeight(ax, az);
+  box(layer, roadMaterial, [ax, ay + 0.02, az], [aw, 0.06, ad], geometry, false);
+  for (const side of [-1, 1]) {
+    box(layer, whiteMaterial, [ax + side * aw / 2, ay + 0.07, az], [0.18, 0.05, ad], geometry, false);
+    box(layer, whiteMaterial, [ax, ay + 0.07, az + side * ad / 2], [aw, 0.05, 0.18], geometry, false);
+  }
+  for (let x = ax - aw / 2 + 4; x < ax + aw / 2; x += 5) {
+    for (const z of [az - ad / 2, az + ad / 2]) {
+      box(layer, creamMaterial, [x, groundHeight(x, z) + 0.7, z], [0.22, 1.4, 0.22], geometry, false);
+    }
+  }
+
   // Field texture planes follow the live snapshot stages.
   const fieldPlanes = new Map<string, THREE.Mesh>();
   const materialForStage: Record<string, THREE.MeshStandardMaterial> = {
@@ -165,9 +197,12 @@ export function createVideoLook(
     harvested: soilMaterial,
   };
 
-  // Windmill.
+  // Procedural fallback props; hidden as soon as the Blender models arrive.
+  const legacyProps = new THREE.Group();
+  legacyProps.name = 'video-legacy-props';
+  layer.add(legacyProps);
+
   const mill = new THREE.Group();
-  mill.name = 'video-windmill';
   const millX = 64;
   const millZ = -8;
   mill.position.set(millX, groundHeight(millX, millZ), millZ);
@@ -186,11 +221,9 @@ export function createVideoLook(
     blade.position.set(Math.sin((i * Math.PI) / 2) * 3.2, Math.cos((i * Math.PI) / 2) * 3.2, 0);
   }
   mill.add(blades);
-  layer.add(mill);
+  legacyProps.add(mill);
 
-  // Open cattle barn with a row of black-and-white cows.
   const barn = new THREE.Group();
-  barn.name = 'video-cow-barn';
   const barnX = 44;
   const barnZ = -8;
   barn.position.set(barnX, groundHeight(barnX, barnZ), barnZ);
@@ -214,9 +247,8 @@ export function createVideoLook(
     }
     barn.add(cow);
   }
-  layer.add(barn);
+  legacyProps.add(barn);
 
-  // Small red-roofed shed and a cream silo, matching the video farmyard.
   const shed = new THREE.Group();
   const shedX = 20;
   const shedZ = -12;
@@ -224,7 +256,8 @@ export function createVideoLook(
   box(shed, creamMaterial, [0, 1.8, 0], [11, 3.6, 8], geometry);
   box(shed, roofMaterial, [0, 4.1, 0], [12.5, 0.6, 9], geometry);
   box(shed, darkMaterial, [0, 1.6, 4.1], [2.6, 3, 0.2], geometry, false);
-  layer.add(shed);
+  legacyProps.add(shed);
+
   const silo = new THREE.Group();
   const siloX = 30;
   const siloZ = -14;
@@ -239,9 +272,8 @@ export function createVideoLook(
   siloCap.castShadow = true;
   silo.add(siloCap);
   geometries.push(siloCap.geometry);
-  layer.add(silo);
+  legacyProps.add(silo);
 
-  // Blue utility truck beside the yard.
   const truck = new THREE.Group();
   const truckX = 52;
   const truckZ = -3;
@@ -259,7 +291,47 @@ export function createVideoLook(
       geometries.push(wheel.geometry);
     }
   }
-  layer.add(truck);
+  legacyProps.add(truck);
+
+  const blenderProps = new THREE.Group();
+  blenderProps.name = 'farmtik-blender-yard';
+  layer.add(blenderProps);
+  let blenderBuilt = false;
+  let blenderRotor: THREE.Object3D | null = null;
+
+  function place(
+    name: 'Farmhouse' | 'Barn' | 'CowBarn' | 'BunkerSilo' | 'Windmill' | 'Truck' | 'Cow' | 'HayBale' | 'FlowerStrip' | 'Silo',
+    at: { x: number; z: number },
+    rotation = 0,
+    scale = 1
+  ): THREE.Group {
+    const group = models!.spawn(name);
+    group.position.set(at.x, groundHeight(at.x, at.z), at.z);
+    group.rotation.y = rotation;
+    group.scale.setScalar(scale);
+    blenderProps.add(group);
+    return group;
+  }
+
+  function buildBlenderYard(): void {
+    if (!models) return;
+    place('Farmhouse', YARD.house);
+    place('Barn', YARD.barn);
+    place('CowBarn', YARD.cowBarn);
+    for (const at of YARD.silos) place('Silo', at);
+    place('BunkerSilo', YARD.bunker);
+    const windmill = place('Windmill', YARD.windmill);
+    blenderRotor = windmill.getObjectByName('WindmillRotor') ?? null;
+    place('Truck', YARD.truck, Math.PI / 2);
+    for (const at of YARD.cows) {
+      place('Cow', at, Math.PI, 1.7);
+      box(layer, creamMaterial, [at.x, groundHeight(at.x, at.z) + 0.55, at.z - 2.3],
+        [0.16, 1.1, 0.16], geometry, false);
+    }
+    for (const at of YARD.hay) place('HayBale', at, 0, 1.5);
+    for (const at of YARD.flowers) place('FlowerStrip', at, 0, 1.4);
+    legacyProps.visible = false;
+  }
 
   function syncField(field: FieldSnapshot): void {
     let planeMesh = fieldPlanes.get(field.id);
@@ -280,7 +352,12 @@ export function createVideoLook(
 
   return {
     update(snapshot, dtSeconds) {
+      if (!blenderBuilt && models?.ready) {
+        buildBlenderYard();
+        blenderBuilt = true;
+      }
       blades.rotation.z += Math.min(dtSeconds, 0.1) * 0.55;
+      if (blenderRotor) blenderRotor.rotation.z -= Math.min(dtSeconds, 0.1) * 0.28;
       for (const field of snapshot.fields) syncField(field);
       for (const [id, mesh] of fieldPlanes) {
         if (!snapshot.fields.some((field) => field.id === id)) {
@@ -288,7 +365,6 @@ export function createVideoLook(
           fieldPlanes.delete(id);
         }
       }
-      // Keep the underlying stage plot in the matching video colour too.
       worldRoot.traverse((object) => {
         if (!(object instanceof THREE.Mesh) || object.name !== 'plot') return;
         const fieldId = object.parent?.name.replace('field-', '') ?? '';
@@ -302,11 +378,14 @@ export function createVideoLook(
     },
     markers(snapshot, names) {
       const result: WorldMarker[] = [
-        { id: 'mill', label: 'Mühle', position: { x: millX, y: 14, z: millZ } },
-        { id: 'barn', label: 'Kuhstall', position: { x: barnX, y: 6, z: barnZ } },
-        { id: 'shed', label: 'Scheune', position: { x: shedX, y: 7, z: shedZ } },
-        { id: 'silo', label: 'Silo 50 %', position: { x: siloX, y: 12, z: siloZ } },
-        { id: 'truck', label: 'Hoftraktor', position: { x: truckX, y: 3, z: truckZ } },
+        { id: 'mill', label: 'Windmühle', position: { ...YARD.windmill, y: 13 } },
+        { id: 'house', label: 'Hofhaus', position: { ...YARD.house, y: 8 } },
+        { id: 'barn', label: 'Scheune', position: { ...YARD.barn, y: 10 } },
+        { id: 'cowbarn', label: 'Kuhstall', position: { ...YARD.cowBarn, y: 6 } },
+        { id: 'silo-1', label: 'Silo 1', position: { ...YARD.silos[0], y: 14 } },
+        { id: 'silo-2', label: 'Silo 2', position: { ...YARD.silos[1], y: 14 } },
+        { id: 'bunker', label: 'Bunkersilo', position: { ...YARD.bunker, y: 6 } },
+        { id: 'truck', label: 'Hoftraktor', position: { ...YARD.truck, y: 3 } },
       ];
       for (const field of snapshot.fields) {
         result.push({
@@ -336,6 +415,7 @@ export function createVideoLook(
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const map of maps) map.dispose();
+      blenderRotor = null;
     },
   };
 }
