@@ -5,6 +5,7 @@
  * Boss YARD_PLAN auf das echte Modul, ohne die Tests umzuschreiben.
  */
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_YARD_PLAN } from '../../src/world/types';
 
 export interface Footprint {
   minX: number;
@@ -158,5 +159,33 @@ describe('Hofplan – Kollisionen', () => {
     const east = YARD_PLAN.find((item) => item.id === 'Erweiterungssilo-2');
     expect(east?.phase).toBe('expansion');
     expect((east?.footprint.maxX ?? 0) - YARD_AREA.maxX).toBeCloseTo(2.4, 5);
+  });
+});
+
+describe('Hofplan – Verdrahtung auf das echte Modul', () => {
+  const anchors: Record<string, string> = {
+    Hofhaus: 'house',
+    Kuhstall: 'cowBarn',
+    Scheune: 'barn',
+    'Silo-West': 'siloWest',
+    'Silo-Ost': 'siloEast',
+    Bunkersilo: 'bunker',
+    Windmühle: 'windmill',
+    'Erweiterungssilo-1': 'expansionSilo1',
+    'Erweiterungssilo-2': 'expansionSilo2',
+  };
+
+  it('verwendet dieselbe Hoffläche wie die Welt', () => {
+    expect(DEFAULT_YARD_PLAN.bounds).toEqual(YARD_AREA);
+  });
+
+  it('deckt alle Bau-Anker mit den echten Footprints ab', () => {
+    for (const [testId, planId] of Object.entries(anchors)) {
+      const expected = YARD_PLAN.find((item) => item.id === testId)?.anchor;
+      const actual = DEFAULT_YARD_PLAN.footprints.find((item) => item.id === planId);
+      expect(actual, planId).toBeDefined();
+      expect(actual?.x, planId).toBeCloseTo(expected?.x ?? Number.NaN, 5);
+      expect(actual?.z, planId).toBeCloseTo(expected?.z ?? Number.NaN, 5);
+    }
   });
 });

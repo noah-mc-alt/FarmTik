@@ -67,11 +67,11 @@ Plan-Konstante: `tests/yard/yardPlan.test.ts` (Hofgrenze x=10..112, z=-42..2; Ge
 | 7.2 | Keine zwei Gebäude-/Silo-Rechtecke überlappen sich | ja |
 | 7.3 | Kein Bau schneidet ein Feld (Felder ab z=14, 40x30, auch Ausbaufelder) | ja |
 | 7.4 | Dach: First über Traufe, linke/rechte Neigung entgegengesetzt, Dach und First decken beide Giebelenden ab | ja (Quelltext + GLB) |
-| 7.5 | Physische Neigung der Dachhälften zum First (nicht zur Traufe) | nein – `it.todo`, Sichtprüfung offen |
+| 7.5 | Physische Neigung der Dachhälften zum First (nicht zur Traufe) | ja (GLB-Quaternions: linke Innenkante steigt, rechte Innenkante steigt) |
 
 **Bekannte Abweichung:** Das östliche Erweiterungssilo bei x=112 ragt mit radius 2,4 um 2,4 Einheiten über die Flächengrenze hinaus. Der Anker liegt auf der Grenze; die Grundfläche nicht. Der Test dokumentiert den Überstand, markiert ihn aber nicht als behoben.
 
-Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein. Die Hofplan-Konstante ist testseitig; der Boss verdrahtet sie nach der Integration auf das echte Modul.
+Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein. Die Hofplan-Konstante ist nach der Integration über `DEFAULT_YARD_PLAN` mit dem echten Modul verdrahtet; `videoLook.ts` und `registerModules.ts` lesen denselben Plan.
 
 ## 8. Freigabe
 

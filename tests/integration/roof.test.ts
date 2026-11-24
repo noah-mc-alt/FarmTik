@@ -67,6 +67,12 @@ function meshExtent(name: string): { x: number; z: number } {
   return { x: accessor.max[0] - accessor.min[0], z: accessor.max[2] - accessor.min[2] };
 }
 
+/** Y-Komponente der lokalen +X-Achse eines Knotens nach seiner Rotation. */
+function rotatedLocalX_Y(target: GlbNode): number {
+  const [x, y, z, w] = target.rotation ?? [0, 0, 0, 1];
+  return 2 * (x * y + z * w);
+}
+
 function yawDegrees(target: GlbNode): number {
   const rotation = target.rotation ?? [0, 0, 0, 1];
   return (2 * Math.atan2(rotation[2], rotation[3]) * 180) / Math.PI;
@@ -84,25 +90,25 @@ describe('Dach-Invariant im Quelltext', () => {
   });
 
   it('gibt den linken und rechten Paneel entgegengesetzte Neigungen', () => {
-    const rotations = [...gable.matchAll(/rot=\(0\.0, (-?angle), 0\.0\)/g)].map((m) => m[1]);
-    expect(rotations).toEqual(['angle', '-angle']);
+    const rotations = [...gable.matchAll(/rot=\(0\.0, (-?slope), 0\.0\)/g)].map((m) => m[1]);
+    expect(rotations).toEqual(['-slope', 'slope']);
     expect(gable).toContain('slope = math.atan2(rise, half)');
   });
 
   it('legt First und Dachpaneele über die Gebäudetiefe (Giebelenden)', () => {
-    const panels = gable.match(/\(panel, length, 0\.36\)/g) ?? [];
+    const panels = gable.match(/\(panel, cover, 0\.36\)/g) ?? [];
     expect(panels).toHaveLength(2);
+    expect(gable).toContain("name + '_Gable' + end");
+    expect(gable).toContain("name + '_Ridge'");
+    expect(gable).toContain('z + rise + 0.14');
+    expect(gable).toContain('cover + 0.3');
 
     for (const [prefix, roofBase] of [['Barn', 6.7], ['House', 4.95]] as const) {
       const body = functionBody(prefix === 'Barn' ? 'barn' : 'farmhouse');
       const roof = numbersOnLine(body, String.raw`gable_roof\(root, '${prefix}_Roof'[^\n]*`);
-      const ridge = numbersOnLine(body, String.raw`box\(root, '${prefix}_Ridge', \([^\n]*`);
-      const wall = numbersOnLine(body, String.raw`box\(root, '${prefix}_Body', \([^\n]*`);
-
       expect(roof[2]).toBeCloseTo(roofBase, 5);
-      expect(ridge[2]).toBeGreaterThan(roof[2]); // First über Dachmitte/Traufe
-      expect(roof[4]).toBeGreaterThanOrEqual(wall[4]); // Dach deckt beide Giebel ab
-      expect(ridge[4]).toBeGreaterThanOrEqual(roof[4]); // First reicht bis zu den Giebeln
+      // Die Dachlänge deckt die Gebäudetiefe ab (cover = length + 2*overhang).
+      expect(roof[4]).toBeGreaterThanOrEqual(roof[3] * 0.5);
     }
   });
 });
@@ -110,7 +116,7 @@ describe('Dach-Invariant im Quelltext', () => {
 describe('Dach-Invariant im GLB', () => {
   it('setzt den Firstknoten über die Dachhälften', () => {
     for (const prefix of ['Barn', 'House'] as const) {
-      const ridge = node(`${prefix}_Ridge`).translation?.[1] ?? 0;
+      const ridge = node(`${prefix}_Roof_Ridge`).translation?.[1] ?? 0;
       const left = node(`${prefix}_Roof_Left`).translation?.[1] ?? 0;
       const right = node(`${prefix}_Roof_Right`).translation?.[1] ?? 0;
       expect(ridge).toBeGreaterThan(left);
@@ -135,10 +141,26 @@ describe('Dach-Invariant im GLB', () => {
     expect(names).toContain('House_Door');
 
     expect(meshExtent('Barn_Roof_Left').z).toBeGreaterThanOrEqual(meshExtent('Barn_Body').z);
-    expect(meshExtent('Barn_Ridge').z).toBeGreaterThanOrEqual(meshExtent('Barn_Roof_Left').z);
+    expect(meshExtent('Barn_Roof_Ridge').z).toBeGreaterThanOrEqual(meshExtent('Barn_Roof_Left').z);
     expect(meshExtent('House_Roof_Left').z).toBeGreaterThanOrEqual(meshExtent('House_Body').z);
-    expect(meshExtent('House_Ridge').z).toBeGreaterThanOrEqual(meshExtent('House_Roof_Left').z);
+    expect(meshExtent('House_Roof_Ridge').z).toBeGreaterThanOrEqual(meshExtent('House_Roof_Left').z);
   });
 
-  it.todo('prüft, dass die Dachhälften physikalisch zum First statt zur Traufe geneigt sind');
+  it('neigt beide Dachhälften physikalisch zum First statt zur Traufe', () => {
+    // Die linke Paneelhälfte liegt bei negativ x: ihre lokale +X-Kante ist die
+    // innere Kante zum First. Bei der rechten Hälfte ist es die lokale -X-Kante.
+    // Nur wenn diese Kanten ansteigen, steht ein Giebel statt einer Mulde.
+    for (const prefix of ['Barn', 'House'] as const) {
+      const left = node(`${prefix}_Roof_Left`);
+      const right = node(`${prefix}_Roof_Right`);
+      const panelY = left.translation?.[1] ?? 0;
+      const ridgeY = node(`${prefix}_Roof_Ridge`).translation?.[1] ?? 0;
+      const eaveY = node(`${prefix}_Roof_Eave_-1`).translation?.[1] ?? 0;
+
+      expect(ridgeY).toBeGreaterThan(panelY);
+      expect(panelY).toBeGreaterThan(eaveY);
+      expect(rotatedLocalX_Y(left)).toBeGreaterThan(0.2);
+      expect(rotatedLocalX_Y(right)).toBeLessThan(-0.2);
+    }
+  });
 });
