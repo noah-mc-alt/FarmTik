@@ -1,5 +1,6 @@
 /** Field, machine and statistics panels. Renders snapshots; emits GameCommands via callbacks. */
 import type {
+  FieldSnapshot,
   FieldStage,
   GameSnapshot,
   MachineSnapshot,
@@ -120,6 +121,8 @@ function createFieldRow(fieldId: string): FieldRow {
 export interface FieldsPanel {
   el: HTMLElement;
   update(snapshot: GameSnapshot): void;
+  /** Merge fields created by the expansion system into the overview. */
+  updateExpansion(fields: FieldSnapshot[]): void;
 }
 
 export function createFieldsPanel(
@@ -146,12 +149,20 @@ export function createFieldsPanel(
     if (fieldId && machineId && job) onAssign(machineId, fieldId, job);
   });
 
-  function update(snapshot: GameSnapshot): void {
+  let expansionFields: FieldSnapshot[] = [];
+  let lastSnapshot: GameSnapshot | undefined;
+
+  function render(snapshot: GameSnapshot): void {
+    const baseIds = new Set(snapshot.fields.map((field) => field.id));
+    const fields = [
+      ...snapshot.fields,
+      ...expansionFields.filter((field) => !baseIds.has(field.id)),
+    ];
     const sig = machineSignature(snapshot);
     const seen = new Set<string>();
     let ready = 0;
 
-    for (const field of snapshot.fields) {
+    for (const field of fields) {
       seen.add(field.id);
       if (field.stage === 'ready') ready += 1;
       let row = rows.get(field.id);
@@ -166,6 +177,9 @@ export function createFieldsPanel(
         row.badge.className = `ft-badge ft-badge--${stageTone(field.stage)}`;
       }
       row.root.dataset.stage = field.stage;
+      const isNew = !baseIds.has(field.id);
+      row.root.dataset.origin = isNew ? 'expansion' : 'game';
+      row.root.classList.toggle('ft-field--new', isNew);
       row.name.textContent = field.name || field.id;
       row.meta.textContent = `${CROP_LABEL[field.crop]} · ${fmtValue(field.bounds.width)} × ${fmtValue(field.bounds.depth)} m · ${field.id}`;
       row.fill.style.width = `${(clamp01(field.progress) * 100).toFixed(1)}%`;
@@ -185,11 +199,21 @@ export function createFieldsPanel(
         rows.delete(id);
       }
     }
-    shell.summary.textContent = `${ready}/${snapshot.fields.length} bereit`;
-    empty.hidden = snapshot.fields.length > 0;
+    shell.summary.textContent = `${ready}/${fields.length} bereit`;
+    empty.hidden = fields.length > 0;
   }
 
-  return { el: shell.root, update };
+  function update(snapshot: GameSnapshot): void {
+    lastSnapshot = snapshot;
+    render(snapshot);
+  }
+
+  function updateExpansion(fields: FieldSnapshot[]): void {
+    expansionFields = fields;
+    if (lastSnapshot) render(lastSnapshot);
+  }
+
+  return { el: shell.root, update, updateExpansion };
 }
 
 /* --------------------------------- Machines -------------------------------- */

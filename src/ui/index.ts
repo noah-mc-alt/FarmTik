@@ -1,12 +1,20 @@
 /**
  * FarmTik UI entry point.
  *
- * Mount with `createUI(root, store)`. The returned handle exposes `update(snapshot)`
- * and `dispose()`, plus optional hooks for bridge status, viewer events and
- * loading/error states. The UI imports only `src/types` and the DOM.
+ * Mount with `createUI(root, store)`. The returned handle exposes `update(snapshot)`,
+ * `updateExpansion(snapshot)`, `pushGoalEvent(event)` and `dispose()`, plus hooks
+ * for bridge status, viewer events and loading/error states. The UI imports only
+ * `src/types` and the DOM.
  */
 import '../styles/ui.css';
-import type { GameCommand, GameSnapshot, GameStateStore, TikTokInboundEvent } from '../types';
+import type {
+  ExpansionKind,
+  ExpansionSnapshot,
+  GameCommand,
+  GameSnapshot,
+  GameStateStore,
+  TikTokInboundEvent,
+} from '../types';
 import { el, icon } from './dom';
 import type { ConnectionStatus, Job, ViewerEffect } from './model';
 import { createHud } from './components/hud';
@@ -18,12 +26,17 @@ import {
 } from './components/panels';
 import { createSettings } from './components/settings';
 import { createOverlays } from './components/overlays';
+import { createExpansionPanel } from './components/expansion';
 
 export type { ConnectionStatus, ViewerEffect, ViewerProfile } from './model';
 
 export interface GameUI {
   /** Apply a full snapshot to every panel. */
   update(snapshot: GameSnapshot): void;
+  /** Render stage, goals, expansion fields and silos from the expansion system. */
+  updateExpansion(snapshot: ExpansionSnapshot): void;
+  /** Show a live notification when a goal has been completed. */
+  pushGoalEvent(event: { label: string; expansion: ExpansionKind }): void;
   /** Remove DOM nodes, listeners and the store subscription. */
   dispose(): void;
   /** Honest TikTok bridge state; defaults to 'disconnected'. */
@@ -117,12 +130,13 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
   const fields = createFieldsPanel(assign);
   const machines = createMachinesPanel();
   const stats = createStatsPanel();
+  const expansion = createExpansionPanel();
   const settings = createSettings(shell, setPaused, sendEffect);
   overlays = createOverlays();
 
   const layout = el('main', { class: 'ft-layout' }, [
     el('div', { class: 'ft-col ft-col--main' }, [createWebcam(), live.el]),
-    el('div', { class: 'ft-col ft-col--side' }, [fields.el, machines.el, stats.el]),
+    el('div', { class: 'ft-col ft-col--side' }, [expansion.el, fields.el, machines.el, stats.el]),
   ]);
   shell.append(hud.el, layout, settings.backdrop, settings.panel, overlays.el);
 
@@ -135,6 +149,17 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
     live.update(snapshot);
     settings.update(live.getViewers(), paused, connection);
     overlays.setLoading(false);
+  }
+
+  function updateExpansion(snapshot: ExpansionSnapshot): void {
+    if (disposed) return;
+    expansion.update(snapshot);
+    fields.updateExpansion(snapshot.fields);
+  }
+
+  function pushGoalEvent(event: { label: string; expansion: ExpansionKind }): void {
+    if (disposed) return;
+    expansion.notify(event.label, event.expansion);
   }
 
   function setConnectionStatus(status: ConnectionStatus): void {
@@ -173,6 +198,8 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
 
   return {
     update,
+    updateExpansion,
+    pushGoalEvent,
     dispose(): void {
       if (disposed) return;
       disposed = true;
@@ -182,6 +209,7 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
         // A failing unsubscribe must not block teardown.
       }
       settings.dispose();
+      expansion.dispose();
       shell.remove();
     },
     setConnectionStatus,
