@@ -5,14 +5,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type {
+  ExpansionSnapshot,
   FieldStageChangedPayload,
   GameCommand,
   MachineStatusChangedPayload,
   Vec3,
 } from '../types';
 import type { FarmTikApp, FarmTikContext } from '../core/app';
-import { createSimulation, type FieldSeed } from '../gameplay';
-import { createUI } from '../ui';
+import { createExpansionSystem } from '../core/expansion';
+import {
+  createSimulation,
+  DEFAULT_ECONOMY,
+  type FieldSeed,
+  type Simulation,
+} from '../gameplay';
+import { createUI, type GameUI } from '../ui';
 import { createWorld, type WorldEffectKind, type WorldHandle } from '../world';
 import { createMachineView } from './machineView';
 import { createVideoLook } from './videoLook';
@@ -20,13 +27,13 @@ import { createStreamOverlay } from './streamOverlay';
 
 /** Field grid aligned with the pale gravel lanes of the reference video. */
 const VIDEO_FIELDS: FieldSeed[] = [
-  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 8, z: 12, width: 18, depth: 14 }, stage: 'ready', progress: 0.9 },
-  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 30, z: 12, width: 18, depth: 14 }, stage: 'idle' },
-  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 8, z: 30, width: 18, depth: 14 }, stage: 'growing', progress: 0.5 },
-  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 30, z: 30, width: 18, depth: 14 }, stage: 'idle' },
-  { id: 'field-e', name: 'West-Weizen', crop: 'wheat', bounds: { x: 8, z: 50, width: 18, depth: 14 }, stage: 'ready', progress: 0.8 },
-  { id: 'field-f', name: 'West-Mais', crop: 'corn', bounds: { x: 30, z: 50, width: 18, depth: 14 }, stage: 'idle' },
+  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 6, z: 14, width: 40, depth: 30 }, stage: 'ready', progress: 0.9 },
+  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 56, z: 14, width: 40, depth: 30 }, stage: 'idle' },
+  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 6, z: 54, width: 40, depth: 30 }, stage: 'growing', progress: 0.5 },
+  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 56, z: 54, width: 40, depth: 30 }, stage: 'idle' },
 ];
+
+const YARD_CENTER: Vec3 = { x: 20, y: 0, z: -8 };
 
 function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'connected' {
   if (state === 'connected') return 'connected';
@@ -36,7 +43,34 @@ function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'conne
 
 /** Register every delivered work package with the engine before app.start(). */
 export function registerModules(app: FarmTikApp): void {
+  const bus = app.context.bus;
+  const expansion = createExpansionSystem(bus);
   let world: WorldHandle | null = null;
+  let simulation: Simulation | null = null;
+  let ui: GameUI | null = null;
+
+  function expansionFieldSeeds(): FieldSeed[] {
+    return expansion.getSnapshot().fields.map((field) => ({
+      id: field.id,
+      name: field.name,
+      crop: field.crop,
+      bounds: { ...field.bounds },
+    }));
+  }
+
+  function syncFieldsIntoSimulation(): void {
+    const sim = simulation;
+    if (!sim) return;
+    const known = new Set(sim.getSnapshot().fields.map((field) => field.id));
+    let changed = false;
+    for (const seed of expansionFieldSeeds()) {
+      if (known.has(seed.id)) continue;
+      sim.addField(seed);
+      known.add(seed.id);
+      changed = true;
+    }
+    if (changed) app.context.store.replace(sim.getSnapshot());
+  }
 
   app.registerWorld({
     id: 'farmtik-world',
@@ -47,7 +81,7 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const viewHeight = 100;
+      const viewHeight = 120;
       const camera = new THREE.OrthographicCamera(
         (-viewHeight * width) / height / 2,
         (viewHeight * width) / height / 2,
@@ -56,8 +90,8 @@ export function registerModules(app: FarmTikApp): void {
         0.5,
         900
       );
-      camera.position.set(44, 112, 70);
-      camera.lookAt(12, 0, 14);
+      camera.position.set(56, 132, 102);
+      camera.lookAt(40, 0, 34);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -70,7 +104,7 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(12, 0, 14);
+      controls.target.set(40, 0, 34);
       controls.minZoom = 0.5;
       controls.maxZoom = 3.2;
       controls.maxPolarAngle = Math.PI * 0.42;
@@ -86,6 +120,47 @@ export function registerModules(app: FarmTikApp): void {
       const machines = createMachineView(scene);
       const videoLook = createVideoLook(scene, world.root, (x, z) => world?.getGroundHeight(x, z) ?? 0);
       const streamOverlay = createStreamOverlay(ctx.uiRoot);
+
+      // Expansion objects are idempotent: every snapshot re-adds only what exists.
+      const applyExpansion = (snapshot: ExpansionSnapshot) => {
+        if (!world) return;
+        for (const field of snapshot.fields) world.addExpansionField(field);
+        for (const silo of snapshot.silos) world.addExpansionSilo(silo);
+      };
+      applyExpansion(expansion.getSnapshot());
+      const offExpansionWorld = expansion.subscribe(applyExpansion);
+
+      const focusOn = (position: Vec3) => {
+        const dx = position.x - controls.target.x;
+        const dz = position.z - controls.target.z;
+        controls.target.set(position.x, 0, position.z);
+        camera.position.x += dx;
+        camera.position.z += dz;
+        controls.update();
+      };
+
+      const offCreated = ctx.bus.on('expansion.created', (payload) => {
+        const snapshot = expansion.getSnapshot();
+        let at: Vec3 | undefined;
+        if (payload.kind === 'field') {
+          const field = snapshot.fields.find((entry) => entry.id === payload.id);
+          if (field) {
+            at = {
+              x: field.bounds.x + field.bounds.width / 2,
+              y: 0,
+              z: field.bounds.z + field.bounds.depth / 2,
+            };
+          }
+        } else if (payload.kind === 'silo') {
+          const silo = snapshot.silos.find((entry) => entry.id === payload.id);
+          if (silo) at = { ...silo.position, y: 0 };
+        } else {
+          at = { ...YARD_CENTER };
+        }
+        if (!at) return;
+        world?.playConstruction(payload.kind, at);
+        focusOn(at);
+      });
 
       const offEffects = ctx.bus.on('world.effectRequested', (payload) => {
         const request = payload as { kind: WorldEffectKind; at?: Vec3 };
@@ -116,6 +191,8 @@ export function registerModules(app: FarmTikApp): void {
       };
       this.dispose = () => {
         offEffects();
+        offCreated();
+        offExpansionWorld();
         streamOverlay.dispose();
         videoLook.dispose();
         machines.dispose();
@@ -132,33 +209,67 @@ export function registerModules(app: FarmTikApp): void {
     id: 'farmtik-gameplay',
     init(ctx: FarmTikContext) {
       const persisted = ctx.store.getSnapshot();
-      const simulation = createSimulation({
+      const fields: FieldSeed[] = persisted.fields.length > 0
+        ? persisted.fields.map((field) => ({ ...field, bounds: { ...field.bounds } }))
+        : VIDEO_FIELDS.map((field) => ({ ...field, bounds: { ...field.bounds } }));
+      for (const seed of expansionFieldSeeds()) {
+        if (!fields.some((field) => field.id === seed.id)) fields.push(seed);
+      }
+
+      const sim = createSimulation({
         tickMs: ctx.loop.stepMs,
         credits: persisted.credits,
-        ...(persisted.fields.length > 0 ? { fields: persisted.fields } : { fields: VIDEO_FIELDS }),
+        machine: { speedUnitsPerMs: 0.0075 },
+        fields,
         ...(persisted.machines.length > 0 ? { machines: persisted.machines } : {}),
       });
+      simulation = sim;
 
       const unregisterCommands = ctx.store.registerCommandHandler((command: GameCommand) => {
-        simulation.dispatch(command);
+        sim.dispatch(command);
         if (command.type === 'viewer.effect') {
           ctx.bus.emit('world.effectRequested', { kind: command.effect });
         }
         return true;
       });
 
+      // One GoalManager: every inbound TikTok event advances the real goals.
+      const offViewerExpansion = ctx.bus.on('viewer.eventReceived', (event) => {
+        expansion.applyViewerEvent(event);
+      });
+
+      // Restore + newly created fields go straight into the running simulation.
+      syncFieldsIntoSimulation();
+      const offExpansionGameplay = expansion.subscribe(() => syncFieldsIntoSimulation());
+
+      // Goal rewards are real credits, paid exactly once per completed goal.
+      const offGoalReward = ctx.bus.on('goal.completed', (payload) => {
+        sim.addCredits(payload.rewardCredits);
+        ctx.store.replace(sim.getSnapshot());
+      });
+
       this.step = (dtMs: number) => {
-        const result = simulation.tick(dtMs);
+        const result = sim.tick(dtMs);
         ctx.store.replace(result.snapshot);
         for (const event of result.events) {
           if (event.type === 'field.stageChanged') {
-            ctx.bus.emit('field.stageChanged', event.payload as FieldStageChangedPayload);
+            const payload = event.payload as FieldStageChangedPayload;
+            ctx.bus.emit('field.stageChanged', payload);
+            if (payload.to === 'harvested') {
+              const field = result.snapshot.fields.find((entry) => entry.id === payload.fieldId);
+              if (field) {
+                expansion.applyHarvest(field, DEFAULT_ECONOMY.cropYield[field.crop]);
+              }
+            }
           } else if (event.type === 'machine.statusChanged') {
             ctx.bus.emit('machine.statusChanged', event.payload as MachineStatusChangedPayload);
           }
         }
       };
       this.dispose = () => {
+        offGoalReward();
+        offExpansionGameplay();
+        offViewerExpansion();
         unregisterCommands();
       };
     },
@@ -167,16 +278,26 @@ export function registerModules(app: FarmTikApp): void {
   app.registerUI({
     id: 'farmtik-ui',
     init(ctx: FarmTikContext) {
-      const ui = createUI(ctx.uiRoot, ctx.store);
-      const offViewer = ctx.bus.on('viewer.eventReceived', (event) => ui.pushViewerEvent(event));
-      const offStatus = ctx.bridge.onStatusChange((status) => {
-        ui.setConnectionStatus(toConnectionStatus(status.state));
+      const view = createUI(ctx.uiRoot, ctx.store);
+      ui = view;
+      const applyExpansionUI = (snapshot: ExpansionSnapshot) => view.updateExpansion(snapshot);
+      applyExpansionUI(expansion.getSnapshot());
+      const offExpansionUI = expansion.subscribe(applyExpansionUI);
+      const offGoalNotice = ctx.bus.on('goal.completed', (payload) => {
+        view.pushGoalEvent({ label: payload.label, expansion: payload.expansion });
       });
-      ui.setConnectionStatus(toConnectionStatus(ctx.bridge.status.state));
+      const offViewer = ctx.bus.on('viewer.eventReceived', (event) => view.pushViewerEvent(event));
+      const offStatus = ctx.bridge.onStatusChange((status) => {
+        view.setConnectionStatus(toConnectionStatus(status.state));
+      });
+      view.setConnectionStatus(toConnectionStatus(ctx.bridge.status.state));
       this.dispose = () => {
+        offGoalNotice();
+        offExpansionUI();
         offViewer();
         offStatus();
-        ui.dispose();
+        view.dispose();
+        if (ui === view) ui = null;
       };
     },
   });

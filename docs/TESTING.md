@@ -47,6 +47,12 @@ Zusätzlich sichern Kompilierzeit-Assertions, dass die Wertelisten der Guards ex
 
 Für künftige Module sind `it.todo`-Platzhalter für Welt-, Gameplay-, Netz- und UI-Tests enthalten. Sie schlagen nicht fehl und zeigen im Testergebnis als ausstehend auf.
 
+## M1-Expansionsprüfungen
+
+`tests/expansion/expansion.test.ts` deckt die sechs M1-Abnahmepunkte ab: Ziel erreicht → genau ein Feld, Feld bearbeitbar, Meilenstein → Bunkersilo, Silo-Kapazität, Persistenz ohne Duplikate und keine doppelte Auszahlung bei wiederholten Events. Dazu kommt ein Test für kollisionsfreie Platzierung in der Plan-Größe nahe dem Anker.
+
+Da die echte Expansion/GoalManager-Implementierung noch fehlt, nutzen die Tests den Referenz-Harness `tests/expansion/harness.ts` und die Guards in `tests/helpers/expansion-contracts.ts`. Alle Objekte werden gegen die öffentlichen Typen in `src/types/index.ts` geprüft. Der Harness ist bewusst austauschbar: Wenn das echte Modul geliefert ist, wird nur `createExpansionHarness` umgestellt, nicht die Tests. `Simulation.addField` existiert heute noch nicht – dafür steht das Test-Double `createWorkableSimulation`. Zusätzlich beweist ein Test mit der realen `createSimulation`, dass ein expansions Feld tatsächlich bearbeitet wird.
+
 ## Erweiterung um Welten-, Gameplay- und UI-Tests
 
 1. Neue Datei anlegen, z. B. `tests/gameplay/jobs.test.ts` oder `tests/world/scene.test.ts`.
@@ -68,8 +74,8 @@ Kanone ist die bestehende Datei `KNOWN_ISSUES.md` im Repository-Root. Sie liegt 
 
 Regel: Ein Fehler eines anderen Moduls wird gemeldet, nicht stillschweigend umgangen, abgeschwächt oder in der Suite als erwartet markiert. `it.todo` ist ausschließlich für bewusst noch nicht geschriebene Tests reserviert.
 
-## Aktueller Stand (Basis `d3eeed3`)
+## Aktueller Stand (Basis `c674547`)
 
-`index.html` bindet `/src/main.ts` ein, das vom Modul `src` (Atlas) noch nicht geliefert wurde. Deshalb schlägt `npm run build` fehl und `node tests/validate-build.mjs` meldet zu Recht `FEHLER: npm run build endete mit Exit-Code 1` (Exit 1). Das ist ein Fehler eines anderen Moduls und wird hier **nicht** behoben oder als grün markiert; er ist dem Boss zur Aufnahme in `KNOWN_ISSUES.md` gemeldet.
+`npm test` (70 bestanden, 4 todo), `npx tsc --noEmit` und `node tests/validate-build.mjs` laufen fehlerfrei; das Validierungsskript meldet `OK: Build-Validierung erfolgreich` mit Exit 0. Der frühere Build-Fehler durch das fehlende `src/main.ts` ist behoben.
 
-Die Smoke-Suite, `npm test` und `npx tsc --noEmit` laufen fehlerfrei. Der `OK`-Pfad des Validierungsskripts (Exit 0, Artefaktprüfung in `dist/`) wurde in einer temporären Kopie mit minimalem Einstiegspunkt verifiziert; diese Kopie wurde wieder entfernt.
+Für M1 fehlt weiterhin die echte Expansion-/GoalManager-Implementierung in `src/`; die Abnahme läuft über den austauschbaren Vertrags-Harness (siehe Abschnitt M1-Expansionsprüfungen). `Simulation.addField` ist ebenfalls noch nicht Teil der öffentlichen `Simulation`-Schnittstelle. Beides ist dem Boss gemeldet und wird hier nicht als implementiert markiert.

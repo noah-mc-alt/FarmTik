@@ -1,6 +1,6 @@
 /** Public surface of src/world. Only `three` and the shared type contracts are used. */
 import type * as THREE from 'three';
-import type { GameSnapshot, Vec3 } from '../types';
+import type { ExpansionKind, FieldSnapshot, GameSnapshot, SiloState, Vec3 } from '../types';
 
 /** Visual effects the world can emit. The first three mirror GameCommand viewer effects. */
 export type WorldEffectKind = 'boost' | 'delivery' | 'confetti' | 'dust' | 'harvest';
@@ -60,6 +60,16 @@ export interface WorldHandle {
   setDayCycleSeconds(seconds: number): void;
   /** Emit a pooled particle burst; optional world-space origin. */
   spawnEffect(kind: WorldEffectKind, at?: Vec3): void;
+  /** Add or refresh an expansion field (plot, furrows, fence, gravel lane). */
+  addExpansionField(field: FieldSnapshot): void;
+  /** Add or refresh an expansion bunker silo (fill level follows fill/capacity). */
+  addExpansionSilo(silo: SiloState): void;
+  /** Play the construction animation at a world position and clear it when done. */
+  playConstruction(kind: ExpansionKind, at: Vec3): void;
+  /** Remove a single expansion field; teardown also removes everything. */
+  removeExpansionField(id: string): void;
+  /** Remove a single expansion silo; teardown also removes everything. */
+  removeExpansionSilo(id: string): void;
   /** Terrain height at a world position, for machine/prop placement. */
   getGroundHeight(x: number, z: number): number;
   /** Remove the root group and release every geometry/material created here. */

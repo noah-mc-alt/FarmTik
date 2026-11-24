@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { CropKind, FieldSnapshot, FieldStage, GameSnapshot } from '../types';
 import type { WorldAssets } from './assets';
 import { createRng, hashString } from './random';
+import type { WorldLayout } from './types';
 
 const FIELD_TOP = 0.2;
 
@@ -55,6 +56,9 @@ class FieldView {
   private readonly stalks: THREE.InstancedMesh;
   private readonly heads: THREE.InstancedMesh;
   private readonly bales: THREE.InstancedMesh;
+  private readonly fencePosts: THREE.InstancedMesh;
+  private readonly fenceRails: THREE.InstancedMesh;
+  private readonly accessPath: THREE.Mesh | null;
   private readonly rows: number;
   private readonly perRow: number;
   private readonly capacity: number;
@@ -66,7 +70,7 @@ class FieldView {
   private readonly depth: number;
   private key = '';
 
-  constructor(snapshot: FieldSnapshot, private readonly assets: WorldAssets) {
+  constructor(snapshot: FieldSnapshot, private readonly assets: WorldAssets, layout: WorldLayout) {
     const { x, z, width, depth } = snapshot.bounds;
     this.x0 = x;
     this.z0 = z;
@@ -112,6 +116,78 @@ class FieldView {
     this.bales.name = 'bales';
     this.bales.castShadow = true;
     this.group.add(this.bales);
+
+    // Perimeter fence with a gate on the road-facing side, plus a gravel lane.
+    const centerX = this.x0 + this.width / 2;
+    const centerZ = this.z0 + this.depth / 2;
+    const gateHalfWidth = 2.2;
+    const stepX = Math.max(2.5, Math.min(4, this.width / 8));
+    const stepZ = Math.max(2.5, Math.min(4, this.depth / 8));
+    const postPositions: Array<[number, number]> = [];
+    const railSegments: Array<[number, number, number, number]> = [];
+    for (let px = this.x0; px <= this.x0 + this.width + 0.01; px += stepX) {
+      postPositions.push([px, this.z0 + this.depth]);
+      if (Math.abs(px - centerX) > gateHalfWidth) postPositions.push([px, this.z0]);
+    }
+    for (let pz = this.z0; pz <= this.z0 + this.depth + 0.01; pz += stepZ) {
+      postPositions.push([this.x0, pz], [this.x0 + this.width, pz]);
+    }
+    for (let px = this.x0; px < this.x0 + this.width - 0.01; px += stepX) {
+      const next = Math.min(px + stepX, this.x0 + this.width);
+      railSegments.push([px, next, this.z0 + this.depth, this.z0 + this.depth]);
+      if (Math.abs((px + next) / 2 - centerX) > gateHalfWidth) {
+        railSegments.push([px, next, this.z0, this.z0]);
+      }
+    }
+    for (let pz = this.z0; pz < this.z0 + this.depth - 0.01; pz += stepZ) {
+      const next = Math.min(pz + stepZ, this.z0 + this.depth);
+      railSegments.push([this.x0, this.x0, pz, next], [this.x0 + this.width, this.x0 + this.width, pz, next]);
+    }
+    this.fencePosts = new THREE.InstancedMesh(assets.unitBox, assets.woodDark, postPositions.length);
+    this.fencePosts.name = 'field-fence-posts';
+    this.fencePosts.castShadow = true;
+    postPositions.forEach(([px, pz], index) => {
+      dummy.position.set(px, FIELD_TOP + 0.75, pz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.18, 1.5, 0.18);
+      dummy.updateMatrix();
+      this.fencePosts.setMatrixAt(index, dummy.matrix);
+    });
+    this.fencePosts.instanceMatrix.needsUpdate = true;
+    this.group.add(this.fencePosts);
+
+    this.fenceRails = new THREE.InstancedMesh(assets.unitBox, assets.wood, railSegments.length * 2);
+    this.fenceRails.name = 'field-fence-rails';
+    let railIndex = 0;
+    for (const [x1, x2, z1, z2] of railSegments) {
+      const length = Math.hypot(x2 - x1, z2 - z1);
+      for (const height of [0.55, 1.12]) {
+        dummy.position.set((x1 + x2) / 2, FIELD_TOP + height, (z1 + z2) / 2);
+        dummy.rotation.set(0, Math.atan2(z2 - z1, x2 - x1), 0);
+        dummy.scale.set(length, 0.1, 0.09);
+        dummy.updateMatrix();
+        this.fenceRails.setMatrixAt(railIndex, dummy.matrix);
+        railIndex += 1;
+      }
+    }
+    this.fenceRails.count = railIndex;
+    this.fenceRails.instanceMatrix.needsUpdate = true;
+    this.group.add(this.fenceRails);
+
+    const northOfRoad = centerZ > layout.mainRoadZ;
+    const roadEdge = layout.mainRoadZ + (northOfRoad ? 1 : -1) * layout.roadWidth / 2;
+    const fieldEdge = northOfRoad ? this.z0 : this.z0 + this.depth;
+    const laneLength = Math.abs(fieldEdge - roadEdge);
+    if (laneLength > 0.5) {
+      this.accessPath = new THREE.Mesh(assets.unitBox, assets.gravel);
+      this.accessPath.name = 'field-access-path';
+      this.accessPath.position.set(centerX, 0.09, (fieldEdge + roadEdge) / 2);
+      this.accessPath.scale.set(3.4, 0.18, laneLength);
+      this.accessPath.receiveShadow = true;
+      this.group.add(this.accessPath);
+    } else {
+      this.accessPath = null;
+    }
   }
 
   /** Returns true when the visual state actually changed. */
@@ -247,20 +323,43 @@ export interface FieldLayer {
   object: THREE.Group;
   /** Creates/updates/removes plots to match the snapshot; returns changed field ids. */
   sync(snapshot: GameSnapshot): string[];
+  /** Adds or refreshes a field and keeps it alive until remove() is called. */
+  ensure(field: FieldSnapshot): void;
+  /** Explicitly removes an expansion field. */
+  remove(id: string): boolean;
   /** Number of live field plots. */
   readonly count: number;
   dispose(): void;
 }
 
-export function createFieldLayer(assets: WorldAssets): FieldLayer {
+export function createFieldLayer(assets: WorldAssets, layout: WorldLayout): FieldLayer {
   const object = new THREE.Group();
   object.name = 'world-fields';
   const views = new Map<string, FieldView>();
+  const pinned = new Set<string>();
 
   return {
     object,
     get count() {
       return views.size;
+    },
+    ensure(field) {
+      pinned.add(field.id);
+      let view = views.get(field.id);
+      if (!view) {
+        view = new FieldView(field, assets, layout);
+        views.set(field.id, view);
+        object.add(view.group);
+      }
+      view.update(field);
+    },
+    remove(id) {
+      pinned.delete(id);
+      const view = views.get(id);
+      if (!view) return false;
+      view.dispose();
+      views.delete(id);
+      return true;
     },
     sync(snapshot) {
       const seen = new Set<string>();
@@ -269,14 +368,14 @@ export function createFieldLayer(assets: WorldAssets): FieldLayer {
         seen.add(field.id);
         let view = views.get(field.id);
         if (!view) {
-          view = new FieldView(field, assets);
+          view = new FieldView(field, assets, layout);
           views.set(field.id, view);
           object.add(view.group);
         }
         if (view.update(field)) changed.push(field.id);
       }
       for (const [id, view] of views) {
-        if (!seen.has(id)) {
+        if (!seen.has(id) && !pinned.has(id)) {
           view.dispose();
           views.delete(id);
         }
@@ -286,6 +385,7 @@ export function createFieldLayer(assets: WorldAssets): FieldLayer {
     dispose() {
       for (const view of views.values()) view.dispose();
       views.clear();
+      pinned.clear();
       object.removeFromParent();
     },
   };

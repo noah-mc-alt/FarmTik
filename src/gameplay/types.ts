@@ -79,6 +79,13 @@ export interface Simulation {
   tick(deltaMs?: number): TickResult;
   dispatch(command: GameCommand): void;
   getSnapshot(): GameSnapshot;
+  /**
+   * Add a field at runtime. A seed with an already-used id is ignored;
+   * existing field, machine and job state is left untouched.
+   */
+  addField(seed: FieldSeed): void;
+  /** Apply an external credit reward (e.g. a completed expansion goal). */
+  addCredits(amount: number): void;
   readonly simulatedAtMs: number;
 }
 

@@ -15,3 +15,6 @@
 | 2026-11-24 | Reference video analysed (62 s, 576x1024): steep top-down farm grid, lime/gold fields, pale lanes, red-roof buildings, silo, windmill, cow barn, stream overlay | frame-by-frame extraction and review | pass |
 | 2026-11-24 | Procedural canvas textures and video-matched scene props added; camera switched to orthographic top-down | browser screenshot: grid, lanes, buildings, cows, labels and banners visible | pass |
 | 2026-11-24 | Re-verified after video look and rebuilt Windows installer | tsc 0, 62 tests green, validator `OK`, electron build exit 0 | pass |
+| 2026-11-24 | Corrected scale: four 40x30 m fields in a 2x2 grid, wider lanes, camera reframed | browser screenshot and DOM: 4 fields, wide lanes, machines small relative to plots | pass |
+| 2026-11-24 | Fixed real mouse input: buttons and selects now have pointer-events auto | browser click dispatched `machine.assign` to seeder-1 | pass |
+| 2026-11-24 | Slowed machines to 0.0075 units/ms and added serpentine field work | browser sampling: ~7.5 units/s; working machine traverses field rows | pass |

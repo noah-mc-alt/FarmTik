@@ -68,6 +68,14 @@ export interface TikTokInboundEvent { kind: 'chat' | 'gift' | 'follow' | 'like';
 - **Clover → all:** reads `GameSnapshot` plus public events; UI dispatches `GameCommand` only.
 - **TikTok:** production bridge remains disconnected unless configured. The UI must label disconnected/degraded states truthfully.
 
+## Dynamic expansion contract (M1)
+
+- One `ExpansionSystemApi` implementation in `src/core/expansion.ts` owns TikTok goals, expansion state, stage progression and silo storage. There is no second GoalManager.
+- Goal definitions are configurable milestones; finishing a goal emits `goal.completed`, creates exactly one expansion of its declared kind, emits `expansion.created`, and records the goal id so a repeated event cannot pay out twice.
+- New fields enter gameplay through `Simulation.addField(seed)` and appear in `GameSnapshot.fields`; the world visualises them from the snapshot and exposes build animations. New silos live in `ExpansionSnapshot.silos` and accept harvest deliveries through `applyHarvest`.
+- Expansion state is persisted with schema version 1 under its own key and restored on boot without duplicating objects.
+- UI reads `ExpansionSnapshot` via `updateExpansion(snapshot)` and shows goal progress, stage and live completion notices.
+
 ## Performance budget
 
 - 60 FPS target on a mid-range discrete GPU at 1080p.

@@ -116,6 +116,16 @@
   white-space: nowrap;
 }
 
+/* Real mouse/touch input must reach the interactive widgets under the UI root. */
+.ft-ui button,
+.ft-ui select,
+.ft-ui input,
+.ft-ui textarea,
+.ft-ui .ft-settings,
+.ft-ui .ft-overlay {
+  pointer-events: auto !important;
+}
+
 /* Make Clover's panels read like the white/green stream cards. */
 .ftv ~ .ft-layout .ft-card,
 .ft-ui .ft-card {
