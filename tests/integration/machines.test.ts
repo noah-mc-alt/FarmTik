@@ -140,8 +140,10 @@ describe('Maschinen – Dachvertrag', () => {
     const body = functionBody('gable_roof');
     expect(body).toContain("name + '_Left'");
     expect(body).toContain("name + '_Right'");
-    const rotations = [...body.matchAll(/rot=\(0\.0, (-?angle), 0\.0\)/g)].map((m) => m[1]);
-    expect(rotations).toEqual(['angle', '-angle']);
+    const rotations = [...body.matchAll(/rot=\(0\.0, (-?slope), 0\.0\)/g)].map((m) => m[1]);
+    expect(rotations).toEqual(['-slope', 'slope']);
+    expect(body).toContain('name + \'_Ridge\'');
+    expect(body).toContain('name + \'_Gable\'');
   });
 
   it('exportiert die Dachhälften mit entgegengesetzter Neigung', () => {
