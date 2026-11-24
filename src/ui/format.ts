@@ -1,5 +1,5 @@
 /** German labels and small formatters. Pure functions, no DOM. */
-import type { CropKind, FieldStage, MachineKind, MachineStatus } from '../types';
+import type { CropKind, ExpansionKind, FieldStage, MachineKind, MachineStatus } from '../types';
 import type { Job, ViewerEffect } from './model';
 
 export const FIELD_STAGE_LABEL: Record<FieldStage, string> = {
@@ -51,6 +51,12 @@ export const VIEWER_KIND_LABEL: Record<'chat' | 'gift' | 'follow' | 'like', stri
   gift: 'Geschenk',
   follow: 'Follow',
   like: 'Like',
+};
+
+export const EXPANSION_LABEL: Record<ExpansionKind, string> = {
+  field: 'Neues Feld',
+  silo: 'Neuer Silo',
+  yard: 'Hof erweitert',
 };
 
 export function clamp01(value: number): number {
