@@ -16,6 +16,7 @@ import {
   siloTexture,
   soilTexture,
   wallTexture,
+  yardTexture,
 } from './videoTextures';
 
 export interface WorldMarker {
@@ -43,18 +44,18 @@ const TEXTURE_COLORS: Record<number, 'road' | 'roof' | 'silo' | 'wall' | 'soil'>
 /** Deliberate, collision-free yard plan: house - barn - cattle shed in a row. */
 const YARD = {
   apron: { x: 46, z: -13, width: 54, depth: 28 },
-  house: { x: 26, z: -20 },
-  barn: { x: 42, z: -20 },
-  cowBarn: { x: 60, z: -20 },
-  silos: [{ x: 26, z: -8 }, { x: 33, z: -8 }],
-  bunker: { x: 46, z: -7 },
-  windmill: { x: 68, z: -7 },
-  truck: { x: 18, z: -5 },
-  chopper: { x: 58, z: -2 },
-  hauler: { x: 66, z: 0 },
-  cows: [{ x: 56, z: -10 }, { x: 59, z: -10 }, { x: 62, z: -10 }, { x: 65, z: -10 }],
-  hay: [{ x: 34, z: -12 }, { x: 36, z: -12 }, { x: 38, z: -12 }],
-  flowers: [{ x: 20, z: -7 }, { x: 26, z: -25 }, { x: 55, z: -7 }, { x: 68, z: -12 }],
+  house: { x: 25, z: -22 },
+  barn: { x: 42, z: -22 },
+  cowBarn: { x: 61, z: -22 },
+  silos: [{ x: 26, z: -9 }, { x: 33, z: -9 }],
+  bunker: { x: 48, z: -8 },
+  windmill: { x: 71, z: -14 },
+  truck: { x: 18, z: -7 },
+  chopper: { x: 53, z: -2 },
+  hauler: { x: 62, z: -2 },
+  cows: [{ x: 55, z: -8 }, { x: 58, z: -8 }, { x: 61, z: -8 }, { x: 64, z: -8 }],
+  hay: [{ x: 36, z: -12 }, { x: 38, z: -12 }, { x: 40, z: -12 }],
+  flowers: [{ x: 21, z: -9 }, { x: 26, z: -26 }, { x: 55, z: -10 }, { x: 68, z: -12 }],
 };
 
 function box(
@@ -82,10 +83,10 @@ export function createVideoLook(
 ): VideoLook {
   const maps = [
     grassTexture(), cropTexture(), soilTexture(), roadTexture(),
-    roofTexture(), siloTexture(), wallTexture(), cowTexture(),
+    roofTexture(), siloTexture(), wallTexture(), cowTexture(), yardTexture(),
   ];
   const [
-    grassMap, cropMap, soilMap, roadMap, roofMap, siloMap, wallMap, cowMap,
+    grassMap, cropMap, soilMap, roadMap, roofMap, siloMap, wallMap, cowMap, yardMap,
   ] = maps;
 
   const geometries: THREE.BufferGeometry[] = [];
@@ -103,6 +104,7 @@ export function createVideoLook(
     return value;
   };
   const roadMaterial = standard(roadMap);
+  const yardMaterial = standard(yardMap);
   const roofMaterial = standard(roofMap);
   const siloMaterial = standard(siloMap);
   const wallMaterial = standard(wallMap);
@@ -178,15 +180,63 @@ export function createVideoLook(
   // A fenced, gravel-surfaced yard with one clean row of buildings.
   const { x: ax, z: az, width: aw, depth: ad } = YARD.apron;
   const ay = groundHeight(ax, az);
-  box(layer, roadMaterial, [ax, ay + 0.02, az], [aw, 0.06, ad], geometry, false);
+  box(layer, yardMaterial, [ax, ay + 0.02, az], [aw, 0.06, ad], geometry, false);
+  const dirtPatches: Array<[number, number, number, number]> = [
+    [26, -17, 17, 13], [42, -17, 19, 13], [60, -17, 21, 13], [48, -5, 20, 11],
+  ];
+  for (const [px, pz, pw, pd] of dirtPatches) {
+    box(layer, soilMaterial, [px, groundHeight(px, pz) + 0.045, pz],
+      [pw, 0.03, pd], geometry, false);
+  }
   for (const side of [-1, 1]) {
-    box(layer, whiteMaterial, [ax + side * aw / 2, ay + 0.07, az], [0.18, 0.05, ad], geometry, false);
-    box(layer, whiteMaterial, [ax, ay + 0.07, az + side * ad / 2], [aw, 0.05, 0.18], geometry, false);
+    box(layer, darkMaterial, [ax + side * aw / 2, ay + 0.055, az], [0.2, 0.05, ad], geometry, false);
+    box(layer, darkMaterial, [ax, ay + 0.055, az + side * ad / 2], [aw, 0.05, 0.2], geometry, false);
   }
   for (let x = ax - aw / 2 + 4; x < ax + aw / 2; x += 5) {
     for (const z of [az - ad / 2, az + ad / 2]) {
       box(layer, creamMaterial, [x, groundHeight(x, z) + 0.7, z], [0.22, 1.4, 0.22], geometry, false);
     }
+  }
+
+  // Orchard and hedgerow soften the yard edge like a working farm.
+  const trunkGeometry = new THREE.CylinderGeometry(0.18, 0.26, 1.8, 8);
+  const crownGeometry = new THREE.IcosahedronGeometry(1.6, 1);
+  geometries.push(trunkGeometry, crownGeometry);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x6b4c31, roughness: 1 });
+  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x4e8138, roughness: 1 });
+  materials.push(trunkMaterial, leafMaterial);
+  const shadowGeometry = new THREE.CircleGeometry(1, 24);
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    color: 0x2b2417, transparent: true, opacity: 0.22, depthWrite: false,
+  });
+  geometries.push(shadowGeometry);
+  materials.push(shadowMaterial);
+  const shadowRadii: Record<string, number> = {
+    Farmhouse: 7, Barn: 11, CowBarn: 12, Silo: 3.4, BunkerSilo: 10,
+    Windmill: 3.2, Truck: 3, Hauler: 4.2, Chopper: 4, Cow: 1.8,
+    HayBale: 1.5, FlowerStrip: 3.5,
+  };
+  const orchard: Array<[number, number, number]> = [
+    [14, -26, 1.0], [14, -19, 1.2], [14, -12, 0.95],
+    [74, -24, 1.1], [76, -16, 0.9], [22, -31, 1.05],
+  ];
+  for (const [tx, tz, scale] of orchard) {
+    const ty = groundHeight(tx, tz);
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+    trunk.position.set(tx, ty + 0.9 * scale, tz);
+    trunk.scale.setScalar(scale);
+    trunk.castShadow = true;
+    layer.add(trunk);
+    const crown = new THREE.Mesh(crownGeometry, leafMaterial);
+    crown.position.set(tx, ty + 2.5 * scale, tz);
+    crown.scale.set(1.25 * scale, 1.45 * scale, 1.25 * scale);
+    crown.castShadow = true;
+    layer.add(crown);
+  }
+  for (let x = ax - aw / 2 + 2; x < ax + aw / 2; x += 3.4) {
+    const hz = az - ad / 2 - 1.4;
+    box(layer, leafMaterial, [x, groundHeight(x, hz) + 0.55, hz],
+      [3.2, 1.1, 1.1], geometry, true);
   }
 
   // Field texture planes follow the live snapshot stages.
@@ -351,23 +401,29 @@ export function createVideoLook(
     group.rotation.y = rotation;
     group.scale.setScalar(scale);
     blenderProps.add(group);
+    const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(at.x, groundHeight(at.x, at.z) + 0.09, at.z);
+    const radius = (shadowRadii[name] ?? 3) * scale;
+    shadow.scale.set(radius, radius * 0.78, 1);
+    blenderProps.add(shadow);
     return group;
   }
 
   function buildBlenderYard(): void {
     if (!models) return;
-    place('Farmhouse', YARD.house);
-    place('Barn', YARD.barn);
-    place('CowBarn', YARD.cowBarn);
+    place('Farmhouse', YARD.house, 0.08);
+    place('Barn', YARD.barn, -0.04);
+    place('CowBarn', YARD.cowBarn, 0.05);
     for (const at of YARD.silos) place('Silo', at);
-    place('BunkerSilo', YARD.bunker);
-    const windmill = place('Windmill', YARD.windmill);
+    place('BunkerSilo', YARD.bunker, -0.03, 1.15);
+    const windmill = place('Windmill', YARD.windmill, 0, 1.1);
     blenderRotor = windmill.getObjectByName('WindmillRotor') ?? null;
-    place('Truck', YARD.truck, Math.PI / 2);
-    place('Chopper', YARD.chopper);
-    place('Hauler', YARD.hauler, -Math.PI / 2);
+    place('Truck', YARD.truck, Math.PI / 2, 1.2);
+    place('Chopper', YARD.chopper, 0, 1.6);
+    place('Hauler', YARD.hauler, -Math.PI / 2, 1.6);
     for (const at of YARD.cows) {
-      place('Cow', at, Math.PI, 1.7);
+      place('Cow', at, Math.PI, 2.3);
       box(layer, creamMaterial, [at.x, groundHeight(at.x, at.z) + 0.55, at.z - 2.3],
         [0.16, 1.1, 0.16], geometry, false);
     }
