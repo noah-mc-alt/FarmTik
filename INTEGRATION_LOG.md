@@ -12,3 +12,6 @@
 | 2026-11-24 | Opaque dashboard background made transparent and side columns narrowed (`src/integration/overlay.css`) | screenshot: 3D world visible, panels readable | pass |
 | 2026-11-24 | End-to-end interaction test: field job button, pause/resume, error and unhandled-command listeners | command reached simulation, loop froze/resumed, 0 errors, 0 unhandled | pass |
 | 2026-11-24 | Final integrated verification incl. Bramble's build validator | tsc 0, 62 tests green, validator `OK`, dev server HTTP 200 | pass |
+| 2026-11-24 | Reference video analysed (62 s, 576x1024): steep top-down farm grid, lime/gold fields, pale lanes, red-roof buildings, silo, windmill, cow barn, stream overlay | frame-by-frame extraction and review | pass |
+| 2026-11-24 | Procedural canvas textures and video-matched scene props added; camera switched to orthographic top-down | browser screenshot: grid, lanes, buildings, cows, labels and banners visible | pass |
+| 2026-11-24 | Re-verified after video look and rebuilt Windows installer | tsc 0, 62 tests green, validator `OK`, electron build exit 0 | pass |

@@ -1,6 +1,7 @@
 import { createFarmTikApp, type FarmTikApp } from './core/app';
 import { registerModules } from './integration/registerModules';
 import './integration/overlay.css';
+import './integration/stream.css';
 
 function reportBootError(error: unknown): void {
   const message = `FarmTik konnte nicht gestartet werden: ${String(error)}`;
