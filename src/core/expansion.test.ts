@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CropKind, FieldSnapshot, GoalDefinition, TikTokInboundEvent } from '../types';
+import type { CropKind, FieldSnapshot, GoalDefinition, SiloExpansionPlan, TikTokInboundEvent } from '../types';
 import { EventBus } from './events';
 import {
   createExpansionSystem,
@@ -55,7 +55,11 @@ describe('expansion contracts', () => {
     });
     expect(DEFAULT_EXPANSION_GOALS[1].plan).toEqual({
       name: 'Bunkersilo 2', crop: 'wheat', capacity: 200,
-      position: { x: -30, y: 0, z: -14 },
+      position: { x: 106, y: 0, z: -16 },
+    });
+    expect(DEFAULT_EXPANSION_GOALS[3].plan).toEqual({
+      name: 'Bunkersilo 3', crop: 'corn', capacity: 250,
+      position: { x: 112, y: 0, z: -16 },
     });
   });
 
@@ -68,6 +72,51 @@ describe('expansion contracts', () => {
     expect(isValidExpansionSnapshot({
       version: 1, stage: 1, goals: [], fields: [], silos: [{ id: 's' }], completedGoalIds: [],
     })).toBe(false);
+  });
+});
+
+describe('expansion silo placement', () => {
+  // Geometrie der neuen Lagerzone (siehe Hof-Aufteilung): Bunkersilo und Windmühle.
+  const BUNKER = { minX: 84, maxX: 100, minZ: -20.5, maxZ: -11.5 };
+  const WINDMILL = { x: 104, z: -28, radius: 6 };
+
+  const inBunker = (p: { x: number; z: number }): boolean =>
+    p.x >= BUNKER.minX && p.x <= BUNKER.maxX && p.z >= BUNKER.minZ && p.z <= BUNKER.maxZ;
+  const inWindmill = (p: { x: number; z: number }): boolean =>
+    Math.hypot(p.x - WINDMILL.x, p.z - WINDMILL.z) <= WINDMILL.radius;
+
+  const siloPlans = DEFAULT_EXPANSION_GOALS
+    .filter((g) => g.expansion === 'silo')
+    .map((g) => g.plan as SiloExpansionPlan);
+
+  it('places both silos outside the bunker silo rectangle and the windmill', () => {
+    expect(siloPlans).toHaveLength(2);
+    for (const plan of siloPlans) {
+      expect(inBunker(plan.position)).toBe(false);
+      expect(inWindmill(plan.position)).toBe(false);
+    }
+  });
+
+  it('keeps both silo positions unique after a restore', () => {
+    const storage = new MemoryStorage();
+    const bus = new EventBus();
+    const first = createExpansionSystem(bus, { storage, goals: DEFAULT_EXPANSION_GOALS });
+    const total = DEFAULT_EXPANSION_GOALS.reduce((sum, g) => sum + g.target, 0);
+    for (let i = 0; i < total; i += 1) first.applyViewerEvent(viewer('chat', `v${i}`));
+
+    const expectedIds = ['silo-goal-2', 'silo-goal-4'];
+    expect(first.getSnapshot().silos.map((s) => s.id)).toEqual(expectedIds);
+    first.dispose();
+
+    const restored = createExpansionSystem(bus, { storage, goals: DEFAULT_EXPANSION_GOALS });
+    expect(restored.getSnapshot().silos.map((s) => s.id)).toEqual(expectedIds);
+    for (let i = 0; i < 20; i += 1) restored.applyViewerEvent(viewer('gift', `after-${i}`));
+
+    const silos = restored.getSnapshot().silos;
+    expect(silos).toHaveLength(2);
+    expect(new Set(silos.map((s) => s.id)).size).toBe(2);
+    expect(new Set(silos.map((s) => `${s.position.x},${s.position.z}`)).size).toBe(2);
+    restored.dispose();
   });
 });
 
