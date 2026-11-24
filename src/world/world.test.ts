@@ -1,7 +1,7 @@
 /** Headless world checks: no renderer, no DOM, no external assets. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import type { FieldSnapshot, FieldStage, GameSnapshot } from '../types';
+import type { FieldSnapshot, FieldStage, GameSnapshot, SiloState } from '../types';
 import { createWorld } from './index';
 
 const BOUNDS = { x: 0, z: 12, width: 12, depth: 10 };
@@ -119,7 +119,8 @@ describe('createWorld', () => {
     world.update(snapshot([field('growing', 0.7, 'f1')]), 0.016);
     expect(instanceCount(scene.getObjectByName('world-vegetation') ?? undefined)).toBeGreaterThanOrEqual(4);
     const crops = plot(scene, 'f1');
-    expect(instanceCount(crops)).toBe(4); // furrows, stalks, heads, bales
+    expect(instanceCount(crops)).toBe(6); // furrows, stalks, heads, bales, fence posts, fence rails
+    expect(crops.getObjectByName('field-access-path')).toBeTruthy();
 
     world.update(snapshot([...[field('ready', 1, 'f1')], field('idle', 0, 'f2')]), 0.016);
     expect(scene.getObjectByName('field-f2')).toBeTruthy();
@@ -146,6 +147,83 @@ describe('createWorld', () => {
     expect(Number.isFinite(world.getGroundHeight(10, 30))).toBe(true);
     expect(() => world.spawnEffect('confetti', { x: 0, y: 2, z: 0 })).not.toThrow();
     world.update(snapshot([]), 0.5);
+    world.dispose();
+  });
+});
+
+describe('expansion visuals', () => {
+  it('adds and removes an expansion field with fence and gravel lane', () => {
+    const scene = new THREE.Scene();
+    const world = createWorld(scene, { effects: false });
+    const expansion: FieldSnapshot = {
+      id: 'field-expansion',
+      name: 'Neues Feld',
+      stage: 'cultivated',
+      progress: 0,
+      crop: 'corn',
+      bounds: { x: -24, z: 20, width: 18, depth: 14 },
+    };
+    world.addExpansionField(expansion);
+    const group = plot(scene, 'field-expansion');
+    expect(group.getObjectByName('plot')).toBeTruthy();
+    expect(group.getObjectByName('furrows')).toBeTruthy();
+    expect(group.getObjectByName('field-fence-posts')).toBeTruthy();
+    expect(group.getObjectByName('field-fence-rails')).toBeTruthy();
+    expect(group.getObjectByName('field-access-path')).toBeTruthy();
+
+    // Pinned expansion fields survive snapshot syncs that do not mention them.
+    world.update(snapshot([]), 0.016);
+    expect(plot(scene, 'field-expansion')).toBeTruthy();
+    world.removeExpansionField('field-expansion');
+    expect(scene.getObjectByName('field-field-expansion')).toBeUndefined();
+    world.dispose();
+  });
+
+  it('adds, fills and removes a bunker silo', () => {
+    const scene = new THREE.Scene();
+    const world = createWorld(scene, { effects: false });
+    const silo: SiloState = {
+      id: 'silo-expansion',
+      name: 'Neuer Bunker',
+      crop: 'corn',
+      capacity: 100,
+      fill: 25,
+      position: { x: 38, y: 0, z: -8 },
+    };
+    world.addExpansionSilo(silo);
+    const group = scene.getObjectByName('expansion-silo-silo-expansion') as THREE.Group;
+    expect(group).toBeTruthy();
+    expect(group.getObjectByName('silo-slab')).toBeTruthy();
+    expect(group.getObjectByName('silo-concrete-blocks')).toBeTruthy();
+    expect(group.getObjectByName('silo-forecourt')).toBeTruthy();
+    expect(group.getObjectByName('silo-floodlight')).toBeTruthy();
+    const fill = group.getObjectByName('silo-fill') as THREE.Mesh;
+    expect(fill.scale.y).toBeCloseTo(0.8, 5);
+    expect(group.userData.crop).toBe('corn');
+
+    world.addExpansionSilo({ ...silo, fill: 100, crop: 'grass' });
+    expect(fill.scale.y).toBeCloseTo(3.2, 5);
+    expect(group.userData.crop).toBe('grass');
+
+    world.removeExpansionSilo('silo-expansion');
+    expect(scene.getObjectByName('expansion-silo-silo-expansion')).toBeUndefined();
+    world.dispose();
+  });
+
+  it('plays a construction animation and clears the site when finished', () => {
+    const scene = new THREE.Scene();
+    const world = createWorld(scene);
+    world.playConstruction('silo', { x: 12, y: 0, z: 22 });
+    const site = scene.getObjectByName('construction-silo') as THREE.Group;
+    expect(site).toBeTruthy();
+    expect(site.getObjectByName('construction-marker')).toBeTruthy();
+    expect(site.getObjectByName('construction-excavator')).toBeTruthy();
+    expect(site.getObjectByName('construction-scaffold')).toBeTruthy();
+
+    world.update(snapshot([]), 2);
+    expect(scene.getObjectByName('construction-silo')).toBeTruthy();
+    world.update(snapshot([]), 3);
+    expect(scene.getObjectByName('construction-silo')).toBeUndefined();
     world.dispose();
   });
 });
