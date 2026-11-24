@@ -83,6 +83,42 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
+.ftv-mais {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 260px;
+  padding: 10px 24px;
+  transform: translateX(-50%) translateY(-14px) scale(0.94);
+  background: linear-gradient(135deg, #f6c945, #e08a1d);
+  border: 2px solid #fff2b8;
+  border-radius: 12px;
+  color: #3a2405;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ftv-mais.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.ftv-mais__title {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.ftv-mais__detail {
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .ftv-event {
   position: absolute;
   bottom: 18px;

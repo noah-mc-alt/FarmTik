@@ -29,6 +29,7 @@ export interface GameEventMap {
   'goal.completed': { goalId: string; label: string; rewardCredits: number; expansion: 'field' | 'silo' | 'yard' };
   'expansion.created': { kind: 'field' | 'silo' | 'yard'; id: string; stage: number };
   'expansion.siloFilled': { siloId: string; amount: number; fill: number; capacity: number };
+  'mais.event': { fieldId: string; fieldName: string; bonusCredits: number; source: 'ready' | 'chat' };
   'core.error': { source: string; message: string };
   [type: string]: unknown;
 }

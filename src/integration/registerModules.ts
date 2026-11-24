@@ -24,6 +24,8 @@ import {
 import { createUI, type GameUI } from '../ui';
 import { createWorld, type WorldEffectKind, type WorldHandle } from '../world';
 import { createMachineView } from './machineView';
+import { loadFarmModels } from './blenderModels';
+import { maisEventFromChat, maisEventOnReady } from './maisEvent';
 import { createVideoLook } from './videoLook';
 import { createStreamOverlay } from './streamOverlay';
 
@@ -56,6 +58,9 @@ function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'conne
 export function registerModules(app: FarmTikApp): void {
   const bus = app.context.bus;
   const expansion = createExpansionSystem(bus);
+  const models = loadFarmModels(undefined, (reason) => {
+    bus.emit('core.error', { source: 'blenderModels', message: reason });
+  });
   let world: WorldHandle | null = null;
   let simulation: Simulation | null = null;
   let ui: GameUI | null = null;
@@ -130,8 +135,8 @@ export function registerModules(app: FarmTikApp): void {
         shadowMapSize: 2048,
         onReady: () => ctx.bus.emit('world.ready', { sceneReady: true }),
       });
-      const machines = createMachineView(scene);
-      const videoLook = createVideoLook(scene, world.root, (x, z) => world?.getGroundHeight(x, z) ?? 0);
+      const machines = createMachineView(scene, models);
+      const videoLook = createVideoLook(scene, world.root, (x, z) => world?.getGroundHeight(x, z) ?? 0, models);
       const streamOverlay = createStreamOverlay(ctx.uiRoot);
 
       // Expansion objects are idempotent: every snapshot re-adds only what exists.
@@ -180,6 +185,18 @@ export function registerModules(app: FarmTikApp): void {
         world?.spawnEffect(request.kind, request.at);
       });
 
+      const offMais = ctx.bus.on('mais.event', (payload) => {
+        streamOverlay.pushMaisEvent(payload);
+        const field = ctx.store.getSnapshot().fields.find((entry) => entry.id === payload.fieldId);
+        if (field) {
+          world?.spawnEffect('confetti', {
+            x: field.bounds.x + field.bounds.width / 2,
+            y: 1.5,
+            z: field.bounds.z + field.bounds.depth / 2,
+          });
+        }
+      });
+
       let lastFrameMs = 0;
       this.render = (_alpha: number, frameMs: number) => {
         const dt = lastFrameMs === 0 ? 1 / 60 : Math.min(frameMs, 100) / 1000;
@@ -203,6 +220,7 @@ export function registerModules(app: FarmTikApp): void {
         renderer.setSize(safeW, safeH);
       };
       this.dispose = () => {
+        offMais();
         offEffects();
         offCreated();
         offExpansionWorld();
@@ -253,6 +271,8 @@ export function registerModules(app: FarmTikApp): void {
       const offViewerExpansion = ctx.bus.on('viewer.eventReceived', (event: TikTokInboundEvent) => {
         expansion.applyViewerEvent(event);
         if (event.kind !== 'chat' || !event.message) return;
+        const mais = maisEventFromChat(event.message, sim.getSnapshot().fields);
+        if (mais) ctx.bus.emit('mais.event', mais);
         if (!/(^|\W)join(\W|$)/i.test(event.message)) return;
 
         const snapshot = sim.getSnapshot();
@@ -306,14 +326,30 @@ export function registerModules(app: FarmTikApp): void {
         sim.addCredits(payload.rewardCredits);
         ctx.store.replace(sim.getSnapshot());
       });
+      const maisAwarded = new Set<string>();
 
       this.step = (dtMs: number) => {
+        const beforeFields = new Map(ctx.store.getSnapshot().fields.map((field) => [field.id, field]));
         const result = sim.tick(dtMs);
         ctx.store.replace(result.snapshot);
         for (const event of result.events) {
           if (event.type === 'field.stageChanged') {
             const payload = event.payload as FieldStageChangedPayload;
             ctx.bus.emit('field.stageChanged', payload);
+            if (payload.to === 'ready') {
+              const field = result.snapshot.fields.find((entry) => entry.id === payload.fieldId);
+              const mais = field ? maisEventOnReady(beforeFields.get(payload.fieldId), field) : null;
+              if (mais) {
+                ctx.bus.emit('mais.event', mais);
+                if (mais.bonusCredits > 0 && !maisAwarded.has(mais.fieldId)) {
+                  maisAwarded.add(mais.fieldId);
+                  sim.addCredits(mais.bonusCredits);
+                  ctx.store.replace(sim.getSnapshot());
+                }
+              }
+            } else {
+              maisAwarded.delete(payload.fieldId);
+            }
             if (payload.to === 'harvested') {
               const field = result.snapshot.fields.find((entry) => entry.id === payload.fieldId);
               if (field) {
