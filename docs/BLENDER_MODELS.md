@@ -20,7 +20,7 @@ verwendet – alles ist prozedural in Blender aufgebaut.
 
 `Tractor`, `Harvester`, `Seeder`, `Trailer`, `YardRobot`, `Barn`, `Farmhouse`,
 `Silo`, `BunkerSilo`, `Windmill`, `CowBarn`, `Cow`, `HayBale`, `FlowerStrip`,
-`Truck`.
+`Truck`, `Hauler` (Abfahrer), `Chopper` (Häcksler).
 
 Räder heißen `Wheel_*` (ohne `*Hub`) und können in der Renderschicht gedreht
 werden; der Windmill-Rotor heißt `WindmillRotor`. Die Platzierung des Hofes

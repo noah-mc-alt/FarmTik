@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { FieldSnapshot, GameSnapshot, Vec3 } from '../types';
 import type { FarmModels } from './blenderModels';
+import { fieldSignature, insideAnyField } from './fieldClearance';
 import {
   cowTexture,
   cropTexture,
@@ -49,6 +50,8 @@ const YARD = {
   bunker: { x: 46, z: -7 },
   windmill: { x: 68, z: -7 },
   truck: { x: 18, z: -5 },
+  chopper: { x: 58, z: -2 },
+  hauler: { x: 66, z: 0 },
   cows: [{ x: 56, z: -10 }, { x: 59, z: -10 }, { x: 62, z: -10 }, { x: 65, z: -10 }],
   hay: [{ x: 34, z: -12 }, { x: 36, z: -12 }, { x: 38, z: -12 }],
   flowers: [{ x: 20, z: -7 }, { x: 26, z: -25 }, { x: 55, z: -7 }, { x: 68, z: -12 }],
@@ -299,8 +302,46 @@ export function createVideoLook(
   let blenderBuilt = false;
   let blenderRotor: THREE.Object3D | null = null;
 
+  // The procedural vegetation only avoids a static rectangle, so trees can end
+  // up inside the southern fields and every expansion field. Hide those
+  // instances against the real snapshot bounds instead.
+  const vegetationMeshes: THREE.InstancedMesh[] = [];
+  worldRoot.traverse((object) => {
+    if (object instanceof THREE.InstancedMesh && [
+      'tree-trunks', 'tree-crowns', 'roadside-bushes', 'grass-tufts',
+    ].includes(object.name)) vegetationMeshes.push(object);
+  });
+  const originalMatrices = new Map<THREE.InstancedMesh, THREE.Matrix4[]>();
+  const hiddenMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+  const scratchPosition = new THREE.Vector3();
+  let clearanceSignature = '';
+
+  function clearVegetation(snapshot: GameSnapshot): void {
+    const signature = fieldSignature(snapshot.fields);
+    if (signature === clearanceSignature) return;
+    clearanceSignature = signature;
+    for (const mesh of vegetationMeshes) {
+      let originals = originalMatrices.get(mesh);
+      if (!originals) {
+        originals = [];
+        for (let index = 0; index < mesh.count; index += 1) {
+          const matrix = new THREE.Matrix4();
+          mesh.getMatrixAt(index, matrix);
+          originals.push(matrix.clone());
+        }
+        originalMatrices.set(mesh, originals);
+      }
+      originals.forEach((matrix, index) => {
+        scratchPosition.setFromMatrixPosition(matrix);
+        const blocked = insideAnyField(scratchPosition.x, scratchPosition.z, snapshot.fields, 3);
+        mesh.setMatrixAt(index, blocked ? hiddenMatrix : matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function place(
-    name: 'Farmhouse' | 'Barn' | 'CowBarn' | 'BunkerSilo' | 'Windmill' | 'Truck' | 'Cow' | 'HayBale' | 'FlowerStrip' | 'Silo',
+    name: 'Farmhouse' | 'Barn' | 'CowBarn' | 'BunkerSilo' | 'Windmill' | 'Truck' | 'Hauler' | 'Chopper' | 'Cow' | 'HayBale' | 'FlowerStrip' | 'Silo',
     at: { x: number; z: number },
     rotation = 0,
     scale = 1
@@ -323,6 +364,8 @@ export function createVideoLook(
     const windmill = place('Windmill', YARD.windmill);
     blenderRotor = windmill.getObjectByName('WindmillRotor') ?? null;
     place('Truck', YARD.truck, Math.PI / 2);
+    place('Chopper', YARD.chopper);
+    place('Hauler', YARD.hauler, -Math.PI / 2);
     for (const at of YARD.cows) {
       place('Cow', at, Math.PI, 1.7);
       box(layer, creamMaterial, [at.x, groundHeight(at.x, at.z) + 0.55, at.z - 2.3],
@@ -352,6 +395,7 @@ export function createVideoLook(
 
   return {
     update(snapshot, dtSeconds) {
+      clearVegetation(snapshot);
       if (!blenderBuilt && models?.ready) {
         buildBlenderYard();
         blenderBuilt = true;
@@ -385,6 +429,8 @@ export function createVideoLook(
         { id: 'silo-1', label: 'Silo 1', position: { ...YARD.silos[0], y: 14 } },
         { id: 'silo-2', label: 'Silo 2', position: { ...YARD.silos[1], y: 14 } },
         { id: 'bunker', label: 'Bunkersilo', position: { ...YARD.bunker, y: 6 } },
+        { id: 'chopper', label: 'Häcksler', position: { ...YARD.chopper, y: 5 } },
+        { id: 'hauler', label: 'Abfahrer', position: { ...YARD.hauler, y: 4 } },
         { id: 'truck', label: 'Hoftraktor', position: { ...YARD.truck, y: 3 } },
       ];
       for (const field of snapshot.fields) {

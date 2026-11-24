@@ -22,7 +22,9 @@ export type FarmModelName =
   | 'Cow'
   | 'HayBale'
   | 'FlowerStrip'
-  | 'Truck';
+  | 'Truck'
+  | 'Hauler'
+  | 'Chopper';
 
 export interface FarmModels {
   readonly ready: boolean;
@@ -133,4 +135,6 @@ const MODEL_NAMES: Record<FarmModelName, true> = {
   HayBale: true,
   FlowerStrip: true,
   Truck: true,
+  Hauler: true,
+  Chopper: true,
 };

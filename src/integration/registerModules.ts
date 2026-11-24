@@ -24,8 +24,9 @@ import {
 import { createUI, type GameUI } from '../ui';
 import { createWorld, type WorldEffectKind, type WorldHandle } from '../world';
 import { createMachineView } from './machineView';
-import { loadFarmModels } from './blenderModels';
+import { loadFarmModels, type FarmModelName } from './blenderModels';
 import { maisEventFromChat, maisEventOnReady } from './maisEvent';
+import { modelForJoin } from './machineModels';
 import { createVideoLook } from './videoLook';
 import { createStreamOverlay } from './streamOverlay';
 
@@ -66,6 +67,8 @@ export function registerModules(app: FarmTikApp): void {
   let ui: GameUI | null = null;
   /** Viewer name currently driving each machine; shown as a projected world label. */
   const machineNames = new Map<string, string>();
+  /** Per-machine visual override; corn harvest gets the Blender Häcksler. */
+  const machineModels = new Map<string, FarmModelName>();
 
   function expansionFieldSeeds(): FieldSeed[] {
     return expansion.getSnapshot().fields.map((field) => ({
@@ -135,7 +138,7 @@ export function registerModules(app: FarmTikApp): void {
         shadowMapSize: 2048,
         onReady: () => ctx.bus.emit('world.ready', { sceneReady: true }),
       });
-      const machines = createMachineView(scene, models);
+      const machines = createMachineView(scene, models, (id) => machineModels.get(id));
       const videoLook = createVideoLook(scene, world.root, (x, z) => world?.getGroundHeight(x, z) ?? 0, models);
       const streamOverlay = createStreamOverlay(ctx.uiRoot);
 
@@ -293,6 +296,9 @@ export function registerModules(app: FarmTikApp): void {
 
         sim.addMachine({ id, kind: 'tractor', position: { ...YARD_CENTER } });
         machineNames.set(id, name);
+        const joinModel = modelForJoin(field.crop, job);
+        if (joinModel !== 'Tractor') machineModels.set(id, joinModel);
+        else machineModels.delete(id);
         ui?.setMachineName(id, name);
         sim.dispatch({ type: 'machine.assign', machineId: id, fieldId: field.id, job });
         ctx.store.replace(sim.getSnapshot());
@@ -365,6 +371,7 @@ export function registerModules(app: FarmTikApp): void {
         offGoalReward();
         offExpansionGameplay();
         offViewerExpansion();
+        machineModels.clear();
         unregisterCommands();
       };
     },

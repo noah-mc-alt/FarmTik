@@ -348,6 +348,40 @@ def truck(root):
     wheel(root, 'Wheel_RR', 1.0, 1.25, 0.48, 0.48, 0.28)
 
 
+def hauler(root):
+    box(root, 'Hauler_Cab', (0, -1.6, 1.9), (2.0, 1.8, 1.5), 'blue', bevel=0.14)
+    box(root, 'Hauler_Window', (0, -2.53, 2.0), (1.6, 0.08, 0.8), 'glass', bevel=0.03)
+    box(root, 'Hauler_Chassis', (0, 0, 1.0), (2.1, 5.4, 0.7), 'deep_blue', bevel=0.12)
+    box(root, 'Hauler_Bed', (0, 0.7, 1.55), (2.2, 3.6, 0.5), 'cream', bevel=0.1)
+    for side in (-1, 1):
+        box(root, 'Hauler_Side_%s' % side, (side * 1.05, 0.7, 2.0),
+            (0.12, 3.6, 1.2), 'cream', bevel=0.04)
+    box(root, 'Hauler_Tail', (0, 2.5, 2.0), (2.2, 0.12, 1.2), 'cream', bevel=0.04)
+    wheel(root, 'Wheel_FL', -1.05, -1.9, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_FR', 1.05, -1.9, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_RL', -1.05, 1.4, 0.5, 0.5, 0.3)
+    wheel(root, 'Wheel_RR', 1.05, 1.4, 0.5, 0.5, 0.3)
+
+
+def chopper(root):
+    box(root, 'Chopper_Body', (0, 0, 1.35), (2.2, 3.6, 1.7), 'green', bevel=0.16)
+    box(root, 'Chopper_Cabin', (-0.1, -1.0, 2.8), (1.7, 1.5, 1.5), 'glass', bevel=0.14)
+    box(root, 'Chopper_CabinRoof', (-0.1, -1.0, 3.62), (1.95, 1.7, 0.16), 'green', bevel=0.05)
+    box(root, 'Chopper_Header', (0, -2.75, 0.9), (4.8, 0.9, 0.45), 'lime', bevel=0.06)
+    for index in range(-5, 6):
+        box(root, 'Chopper_Tooth_%d' % index, (index * 0.44, -3.15, 0.95),
+            (0.1, 0.7, 0.5), 'steel', bevel=0.02)
+    cyl(root, 'Chopper_Reel', (0, -2.9, 1.55), (4.5, 0.26, 0.26),
+        'steel', (0, math.pi / 2, 0), bake=True)
+    cyl(root, 'Chopper_Spout', (0.8, 0.4, 3.5), (0.5, 0.5, 3.0),
+        'steel', (0.34, 0.0, -0.34))
+    box(root, 'Chopper_SpoutTip', (1.4, 0.9, 4.8), (0.8, 0.6, 0.3), 'steel', bevel=0.05)
+    wheel(root, 'Wheel_FL', -1.1, -1.0, 0.48, 0.48, 0.3)
+    wheel(root, 'Wheel_FR', 1.1, -1.0, 0.48, 0.48, 0.3)
+    wheel(root, 'Wheel_RL', -1.25, 1.1, 0.85, 0.85, 0.42)
+    wheel(root, 'Wheel_RR', 1.25, 1.1, 0.85, 0.85, 0.42)
+
+
 MODELS = [
     ('Tractor', tractor),
     ('Harvester', harvester),
@@ -364,6 +398,8 @@ MODELS = [
     ('HayBale', hay_bale),
     ('FlowerStrip', flower_strip),
     ('Truck', truck),
+    ('Hauler', hauler),
+    ('Chopper', chopper),
 ]
 
 
