@@ -1,6 +1,6 @@
 # FarmTik – Release Checkliste
 
-Gültig für den Stand von `feature/testing` (Basis `f1d5193`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
+Gültig für den Stand von `feature/testing` (Basis `f500d9f`). Vor jeder Freigabe von unten nach oben abarbeiten. Jeder Schritt hat einen Befehl oder ein klares Kriterium; ein fehlgeschlagener Schritt stoppt die Freigabe.
 
 ## 1. Stand und Sauberkeit
 
@@ -73,7 +73,22 @@ Plan-Konstante: `tests/yard/yardPlan.test.ts` (Hofgrenze x=10..112, z=-42..2; Ge
 
 Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein. Die Hofplan-Konstante ist nach der Integration über `DEFAULT_YARD_PLAN` mit dem echten Modul verdrahtet; `videoLook.ts` und `registerModules.ts` lesen denselben Plan.
 
-## 8. Freigabe
+## 8. Großfelder & Maschinen (Plan v2)
+
+Plan-Konstanten: `tests/yard/yardPlan.test.ts`. Baum-Exclusion: `tests/yard/vegetation.test.ts`. Maschinen/Dächer: `tests/integration/machines.test.ts` gegen `tools/build_farm_models.py` und `public/models/farm.glb`. Abschnitt 7 ist durch Plan v2 ersetzt.
+
+| Nr. | Abnahmepunkt | automatisiert |
+| --- | --- | --- |
+| 8.1 | Genau sieben Felder 60x50 an den vorgegebenen Ankern, paarweise überschneidungsfrei, innerhalb `fieldArea` x=-72..68 / z=10..262 | ja |
+| 8.2 | Kein Feld schneidet Hof (x10..112 / z-42..2) oder Straßen (Hauptstraße z=2/8, Einfahrt x=61, Mittelspur x=-2/8 z2..199, Querspuren z=71/135/199) | ja |
+| 8.3 | Bäume nur bei \|x\|>80 oder z>266 oder z<-46; keine Bäume auf Feldern, Straßen oder Hof | ja (Punkt-in-Rechteck, Stichprobenraster) |
+| 8.4 | 17 Modellwurzeln im Quelltext und im GLB; jede der acht Maschinen mit mindestens vier `Wheel_*`-Knoten (ohne `Hub`) und mehreren Bauteilen | ja |
+| 8.5 | `gable_roof` mit zwei entgegengesetzten Paneelen; Dachhälften im GLB entgegengesetzt geneigt | ja |
+| 8.6 | Realistische Maschinenproportionen gegen Herstellerbilder/Webreferenzen | nein – `it.todo`, Sichtprüfung offen |
+
+Befehle: `npm test` und `npx tsc --noEmit` müssen fehlerfrei sein. Die Konstanten sind testseitig; der Boss verdrahtet sie nach der Integration auf das echte Modul. Ein neues GLB kann die Tests ersetzen, ohne dass die Invariants geändert werden.
+
+## 9. Freigabe
 
 - [ ] Die Schritte 2.1–2.5 sind im Log des Release-Threads mit Kommando und Ausgabe belegt.
 - [ ] Bekannte Limitationen sind im Release-Thread genannt.
