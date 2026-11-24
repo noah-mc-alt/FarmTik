@@ -23,7 +23,7 @@ export interface WorldMarker {
 
 export interface VideoLook {
   update(snapshot: GameSnapshot, dtSeconds: number): void;
-  markers(snapshot: GameSnapshot): WorldMarker[];
+  markers(snapshot: GameSnapshot, names?: ReadonlyMap<string, string>): WorldMarker[];
   dispose(): void;
 }
 
@@ -300,7 +300,7 @@ export function createVideoLook(
         (object.material as THREE.MeshStandardMaterial).color.setHex(color);
       });
     },
-    markers(snapshot) {
+    markers(snapshot, names) {
       const result: WorldMarker[] = [
         { id: 'mill', label: 'Mühle', position: { x: millX, y: 14, z: millZ } },
         { id: 'barn', label: 'Kuhstall', position: { x: barnX, y: 6, z: barnZ } },
@@ -320,9 +320,10 @@ export function createVideoLook(
         });
       }
       for (const machine of snapshot.machines) {
+        const viewer = names?.get(machine.id);
         result.push({
           id: `machine-${machine.id}`,
-          label: `@${machine.id.replace(/-1$/, '')} · ${machine.status}`,
+          label: `@${viewer ?? machine.id.replace(/-1$/, '')} · ${machine.status}`,
           position: { x: machine.position.x, y: 3.4, z: machine.position.z },
         });
       }

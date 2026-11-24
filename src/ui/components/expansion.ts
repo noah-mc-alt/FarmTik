@@ -14,6 +14,8 @@ export interface ExpansionPanel {
   update(snapshot: ExpansionSnapshot): void;
   /** Show a live notification for a completed goal. */
   notify(label: string, expansion: ExpansionKind): void;
+  /** Show an arbitrary short notice, e.g. a viewer joining. */
+  showNotice(title: string, detail: string): void;
   dispose(): void;
 }
 
@@ -197,18 +199,23 @@ export function createExpansionPanel(): ExpansionPanel {
     siloEmpty.hidden = snapshot.silos.length > 0;
   }
 
-  function notify(label: string, expansion: ExpansionKind): void {
-    toastTitle.textContent = `Ziel erreicht: ${label}`;
-    toastDetail.textContent = `${EXPANSION_LABEL[expansion]} freigeschaltet`;
+  function showNotice(title: string, detail: string): void {
+    toastTitle.textContent = title;
+    toastDetail.textContent = detail;
     toast.hidden = false;
     if (toastTimer !== undefined) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(hideToast, 6000);
+  }
+
+  function notify(label: string, expansion: ExpansionKind): void {
+    showNotice(`Ziel erreicht: ${label}`, `${EXPANSION_LABEL[expansion]} freigeschaltet`);
   }
 
   return {
     el: root,
     update,
     notify,
+    showNotice,
     dispose(): void {
       hideToast();
       toastClose.removeEventListener('click', hideToast);

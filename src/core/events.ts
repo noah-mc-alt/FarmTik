@@ -17,6 +17,7 @@ export interface GameEventMap {
   'machine.statusChanged': MachineStatusChangedPayload;
   'viewer.eventReceived': TikTokInboundEvent;
   'viewer.eventRejected': { reason: string };
+  'viewer.joined': { viewerId: string; displayName: string; machineId: string; fieldId: string; job: string };
   'game.snapshotChanged': GameSnapshot;
   'game.command': GameCommand;
   'game.commandUnhandled': { command: GameCommand };

@@ -61,6 +61,7 @@ export function createWorld(scene: THREE.Scene, options: WorldOptions = {}): Wor
       initialTimeOfDay: options.initialTimeOfDay ?? 9,
       shadows: options.shadows ?? true,
       shadowMapSize: options.shadowMapSize ?? 2048,
+      fog: options.fog ?? false,
     },
     layout.terrainSize,
   );

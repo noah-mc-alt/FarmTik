@@ -84,8 +84,15 @@ export interface Simulation {
    * existing field, machine and job state is left untouched.
    */
   addField(seed: FieldSeed): void;
+  /** Spawn an additional machine at runtime, e.g. for a viewer who joined. */
+  addMachine(seed: MachineSeed): void;
   /** Apply an external credit reward (e.g. a completed expansion goal). */
   addCredits(amount: number): void;
+  /**
+   * Bring an out-of-fuel machine back into service, e.g. when a viewer joins
+   * and takes over a tractor. Returns false for an unknown id.
+   */
+  reviveMachine(machineId: string): boolean;
   readonly simulatedAtMs: number;
 }
 

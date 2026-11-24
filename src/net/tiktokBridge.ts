@@ -56,12 +56,17 @@ export function parseInboundEvent(
   if (record.value !== undefined && (typeof record.value !== 'number' || !Number.isFinite(record.value))) {
     return { ok: false, reason: 'invalid value' };
   }
+  const rawMessage = record.message ?? record.text;
+  if (rawMessage !== undefined && typeof rawMessage !== 'string') {
+    return { ok: false, reason: 'invalid message' };
+  }
   return {
     ok: true,
     event: {
       kind: kind as TikTokInboundEvent['kind'],
       viewerId,
       displayName,
+      ...(typeof rawMessage === 'string' && rawMessage.trim() ? { message: rawMessage.trim() } : {}),
       ...(typeof record.value === 'number' ? { value: record.value } : {})
     }
   };

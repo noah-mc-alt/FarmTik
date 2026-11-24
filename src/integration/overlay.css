@@ -13,8 +13,9 @@
   }
 
   .ft-layout {
-    grid-template-columns: minmax(240px, 18vw) minmax(260px, 20vw) !important;
-    flex: 1 1 auto;
+    grid-template-columns: minmax(210px, 15vw) minmax(220px, 17vw) !important;
+    max-width: 38vw;
+    flex: 0 1 auto;
     min-height: 0;
     overflow: hidden;
   }
@@ -24,4 +25,28 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
+}
+
+/* The panels button collapses the dashboard so the farm fills the screen. */
+.ft-ui--compact .ft-layout {
+  display: none !important;
+}
+
+.ft-ui--compact .ft-hud {
+  max-width: 520px;
+  padding: 8px 12px;
+}
+
+.ft-ui--compact .ft-hud__metrics {
+  flex: 0 1 auto;
+}
+
+.ft-ui--compact .ft-conn__hint,
+.ft-ui--compact .ft-hud__subtitle {
+  display: none;
+}
+
+.ft-btn--icon.is-active {
+  color: var(--ft-green);
+  border-color: rgba(74, 222, 128, 0.45);
 }

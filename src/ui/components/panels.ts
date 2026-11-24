@@ -220,6 +220,7 @@ export function createFieldsPanel(
 
 interface MachineRow {
   root: HTMLElement;
+  name: HTMLElement;
   badge: HTMLElement;
   meta: HTMLElement;
   fill: HTMLElement;
@@ -231,25 +232,26 @@ function createMachineRow(machine: MachineSnapshot): MachineRow {
   const meta = el('span', { class: 'ft-machine__meta', text: '' });
   const fill = el('span', { class: 'ft-bar__fill' });
   const fuelText = el('span', { class: 'ft-machine__fuel-text', text: '' });
+  const name = el('strong', {
+    class: 'ft-machine__name',
+    text: `${MACHINE_KIND_LABEL[machine.kind]} · ${machine.id}`,
+  });
   const root = el('article', { class: 'ft-machine' }, [
     el('span', { class: 'ft-machine__icon' }, [icon('machine')]),
     el('div', { class: 'ft-machine__info' }, [
-      el('strong', {
-        class: 'ft-machine__name',
-        text: `${MACHINE_KIND_LABEL[machine.kind]} · ${machine.id}`,
-      }),
+      name,
       meta,
       el('div', { class: 'ft-bar ft-bar--fuel' }, [fill]),
       fuelText,
     ]),
     badge,
   ]);
-  return { root, badge, meta, fill, fuelText };
+  return { root, name, badge, meta, fill, fuelText };
 }
 
 export interface MachinesPanel {
   el: HTMLElement;
-  update(snapshot: GameSnapshot): void;
+  update(snapshot: GameSnapshot, names?: ReadonlyMap<string, string>): void;
 }
 
 export function createMachinesPanel(): MachinesPanel {
@@ -263,7 +265,7 @@ export function createMachinesPanel(): MachinesPanel {
   shell.body.append(list, empty);
   const rows = new Map<string, MachineRow>();
 
-  function update(snapshot: GameSnapshot): void {
+  function update(snapshot: GameSnapshot, names?: ReadonlyMap<string, string>): void {
     const seen = new Set<string>();
     const active = snapshot.machines.filter(
       (machine) => machine.status === 'working' || machine.status === 'routing',
@@ -286,6 +288,10 @@ export function createMachinesPanel(): MachinesPanel {
         : undefined;
       const destination = field ? field.name || field.id : machine.assignedFieldId || 'kein Feld';
       const job = machine.activeJobId ? ` · Auftrag ${machine.activeJobId}` : '';
+      const viewerName = names?.get(machine.id);
+      row.name.textContent = viewerName
+        ? `${MACHINE_KIND_LABEL[machine.kind]} · @${viewerName}`
+        : `${MACHINE_KIND_LABEL[machine.kind]} · ${machine.id}`;
       row.meta.textContent = `${MACHINE_STATUS_LABEL[machine.status]} → ${destination}${job}`;
 
       const fuel = clamp01(machine.fuel);

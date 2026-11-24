@@ -6,9 +6,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type {
   ExpansionSnapshot,
+  FieldStage,
   FieldStageChangedPayload,
   GameCommand,
   MachineStatusChangedPayload,
+  TikTokInboundEvent,
   Vec3,
 } from '../types';
 import type { FarmTikApp, FarmTikContext } from '../core/app';
@@ -35,6 +37,15 @@ const VIDEO_FIELDS: FieldSeed[] = [
 
 const YARD_CENTER: Vec3 = { x: 20, y: 0, z: -8 };
 
+function jobForStage(stage: FieldStage): 'cultivate' | 'seed' | 'harvest' | null {
+  if (stage === 'ready') return 'harvest';
+  if (stage === 'idle' || stage === 'harvested') return 'cultivate';
+  if (stage === 'cultivated') return 'seed';
+  return null;
+}
+
+
+
 function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'connected' {
   if (state === 'connected') return 'connected';
   if (state === 'disconnected') return 'disconnected';
@@ -48,6 +59,8 @@ export function registerModules(app: FarmTikApp): void {
   let world: WorldHandle | null = null;
   let simulation: Simulation | null = null;
   let ui: GameUI | null = null;
+  /** Viewer name currently driving each machine; shown as a projected world label. */
+  const machineNames = new Map<string, string>();
 
   function expansionFieldSeeds(): FieldSeed[] {
     return expansion.getSnapshot().fields.map((field) => ({
@@ -111,7 +124,7 @@ export function registerModules(app: FarmTikApp): void {
       controls.update();
 
       world = createWorld(scene, {
-        dayCycleSeconds: 240,
+        dayCycleSeconds: 0,
         initialTimeOfDay: 10,
         shadows: true,
         shadowMapSize: 2048,
@@ -176,7 +189,7 @@ export function registerModules(app: FarmTikApp): void {
         world?.update(snapshot, dt);
         videoLook.update(snapshot, dt);
         machines.update(snapshot, (x, z) => world?.getGroundHeight(x, z) ?? 0, dt);
-        streamOverlay.update(snapshot, videoLook.markers(snapshot), camera, viewport);
+        streamOverlay.update(snapshot, videoLook.markers(snapshot, machineNames), camera, viewport);
         renderer.render(scene, camera);
       };
       this.resize = (w: number, h: number) => {
@@ -216,12 +229,14 @@ export function registerModules(app: FarmTikApp): void {
         if (!fields.some((field) => field.id === seed.id)) fields.push(seed);
       }
 
+      // Nothing drives on its own: tractors only appear when a viewer joins.
       const sim = createSimulation({
         tickMs: ctx.loop.stepMs,
         credits: persisted.credits,
-        machine: { speedUnitsPerMs: 0.0075 },
+        machine: { speedUnitsPerMs: 0.0075, lowFuelThreshold: 60 },
         fields,
-        ...(persisted.machines.length > 0 ? { machines: persisted.machines } : {}),
+        machines: [],
+        autoPlan: false,
       });
       simulation = sim;
 
@@ -233,9 +248,53 @@ export function registerModules(app: FarmTikApp): void {
         return true;
       });
 
-      // One GoalManager: every inbound TikTok event advances the real goals.
-      const offViewerExpansion = ctx.bus.on('viewer.eventReceived', (event) => {
+      // One GoalManager: every inbound event advances the real goals. A chat
+      // "join" spawns a fresh, named tractor and sends it to work a field.
+      const offViewerExpansion = ctx.bus.on('viewer.eventReceived', (event: TikTokInboundEvent) => {
         expansion.applyViewerEvent(event);
+        if (event.kind !== 'chat' || !event.message) return;
+        if (!/(^|\W)join(\W|$)/i.test(event.message)) return;
+
+        const snapshot = sim.getSnapshot();
+        const busy = new Set(
+          snapshot.machines.map((machine) => machine.assignedFieldId).filter((id): id is string => Boolean(id))
+        );
+        const field = snapshot.fields.find((entry) => jobForStage(entry.stage) && !busy.has(entry.id))
+          ?? snapshot.fields.find((entry) => jobForStage(entry.stage));
+        const job = field ? jobForStage(field.stage) : null;
+        if (!field || !job) return;
+
+        const slug = event.viewerId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'gast';
+        const base = `viewer-${slug}`;
+        let id = base;
+        let suffix = 2;
+        while (snapshot.machines.some((machine) => machine.id === id)) id = `${base}-${suffix++}`;
+        const name = event.displayName || event.viewerId;
+
+        sim.addMachine({ id, kind: 'tractor', position: { ...YARD_CENTER } });
+        machineNames.set(id, name);
+        ui?.setMachineName(id, name);
+        sim.dispatch({ type: 'machine.assign', machineId: id, fieldId: field.id, job });
+        ctx.store.replace(sim.getSnapshot());
+        ctx.bus.emit('viewer.joined', {
+          viewerId: event.viewerId,
+          displayName: name,
+          machineId: id,
+          fieldId: field.id,
+          job,
+        });
+        ctx.bus.emit('world.effectRequested', {
+          kind: 'confetti',
+          at: {
+            x: field.bounds.x + field.bounds.width / 2,
+            y: 1,
+            z: field.bounds.z + field.bounds.depth / 2,
+          },
+        });
+        ui?.pushNotice(
+          `${name} ist jetzt auf dem Hof`,
+          `${field.name} · ${job === 'harvest' ? 'Ernte' : job === 'seed' ? 'Saat' : 'Bodenbearbeitung'}`
+        );
       });
 
       // Restore + newly created fields go straight into the running simulation.

@@ -9,6 +9,7 @@ export interface Hud {
   update(snapshot: GameSnapshot): void;
   setPaused(paused: boolean): void;
   setConnection(status: ConnectionStatus): void;
+  setPanelsVisible(visible: boolean): void;
 }
 
 function metric(label: string, value: HTMLElement): HTMLElement {
@@ -18,7 +19,11 @@ function metric(label: string, value: HTMLElement): HTMLElement {
   ]);
 }
 
-export function createHud(onTogglePause: () => void, onOpenSettings: () => void): Hud {
+export function createHud(
+  onTogglePause: () => void,
+  onOpenSettings: () => void,
+  onTogglePanels: () => void,
+): Hud {
   const creditsValue = el('strong', { class: 'ft-metric__value', text: '0 Cr' });
   const readyValue = el('strong', { class: 'ft-metric__value', text: '0' });
   const machineValue = el('strong', { class: 'ft-metric__value', text: '0/0' });
@@ -43,6 +48,12 @@ export function createHud(onTogglePause: () => void, onOpenSettings: () => void)
   settingsBtn.setAttribute('aria-label', 'Einstellungen öffnen');
   settingsBtn.addEventListener('click', onOpenSettings);
 
+  const panelsBtn = button('', 'ft-btn ft-btn--icon', 'Seitenleisten ein-/ausblenden');
+  panelsBtn.append(icon('users'));
+  panelsBtn.setAttribute('aria-label', 'Seitenleisten ausblenden');
+  panelsBtn.title = 'Seitenleisten ein-/ausblenden';
+  panelsBtn.addEventListener('click', onTogglePanels);
+
   const root = el('header', { class: 'ft-hud' }, [
     el('div', { class: 'ft-hud__brand' }, [
       el('span', { class: 'ft-hud__logo' }, [icon('leaf')]),
@@ -57,7 +68,7 @@ export function createHud(onTogglePause: () => void, onOpenSettings: () => void)
       metric('Maschinen aktiv', machineValue),
       metric('Sim-Zeit', timeValue),
     ]),
-    el('div', { class: 'ft-hud__actions' }, [conn, pauseBtn, settingsBtn]),
+    el('div', { class: 'ft-hud__actions' }, [conn, panelsBtn, pauseBtn, settingsBtn]),
   ]);
 
   function setConnection(status: ConnectionStatus): void {
@@ -86,6 +97,13 @@ export function createHud(onTogglePause: () => void, onOpenSettings: () => void)
     pauseBtn.title = label;
   }
 
+  function setPanelsVisible(visible: boolean): void {
+    panelsBtn.classList.toggle('is-active', visible);
+    panelsBtn.setAttribute('aria-label', visible ? 'Seitenleisten ausblenden' : 'Seitenleisten einblenden');
+    panelsBtn.title = visible ? 'Seitenleisten ausblenden' : 'Seitenleisten einblenden';
+  }
+  setPanelsVisible(false);
+
   function update(snapshot: GameSnapshot): void {
     creditsValue.textContent = fmtCredits(snapshot.credits);
     readyValue.textContent = String(snapshot.fields.filter((field) => field.stage === 'ready').length);
@@ -96,5 +114,5 @@ export function createHud(onTogglePause: () => void, onOpenSettings: () => void)
     timeValue.textContent = fmtSimTime(snapshot.simulatedAtMs);
   }
 
-  return { el: root, update, setPaused, setConnection };
+  return { el: root, update, setPaused, setConnection, setPanelsVisible };
 }
