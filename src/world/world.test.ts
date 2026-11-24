@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FieldSnapshot, FieldStage, GameSnapshot, SiloState } from '../types';
 import { createWorld } from './index';
+import { DEFAULT_WORLD_LAYOUT, DEFAULT_YARD_PLAN } from './types';
 
 const BOUNDS = { x: 0, z: 12, width: 12, depth: 10 };
 
@@ -225,5 +226,75 @@ describe('expansion visuals', () => {
     world.update(snapshot([]), 3);
     expect(scene.getObjectByName('construction-silo')).toBeUndefined();
     world.dispose();
+  });
+});
+
+describe('enlarged yard and roofs', () => {
+  it('places every footprint collision-free inside the yard plan', () => {
+    const { footprints, bounds } = DEFAULT_YARD_PLAN;
+    const rect = (f: typeof footprints[number]) => ({
+      minX: f.x - f.width / 2, maxX: f.x + f.width / 2,
+      minZ: f.z - f.depth / 2, maxZ: f.z + f.depth / 2,
+    });
+    for (let i = 0; i < footprints.length; i += 1) {
+      for (let j = i + 1; j < footprints.length; j += 1) {
+        const a = rect(footprints[i]);
+        const b = rect(footprints[j]);
+        const overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+        const overlapZ = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
+        expect(overlapX > 0 && overlapZ > 0,
+          `${footprints[i].id} overlaps ${footprints[j].id}`).toBe(false);
+      }
+    }
+    const house = rect(footprints.find((f) => f.id === 'house')!);
+    const greenhouse = rect(footprints.find((f) => f.id === 'greenhouse')!);
+    const cowBarn = rect(footprints.find((f) => f.id === 'cowBarn')!);
+    expect(greenhouse.minX).toBeGreaterThan(house.maxX);
+    expect(cowBarn.minX).toBeGreaterThan(greenhouse.maxX);
+    expect(footprints.find((f) => f.id === 'barn')!.z).toBeCloseTo(-32);
+    expect(footprints.find((f) => f.id === 'bunker')!.x).toBeCloseTo(92);
+    expect(bounds).toEqual({ minX: 10, maxX: 112, minZ: -42, maxZ: 2 });
+    expect(DEFAULT_WORLD_LAYOUT.yard.width).toBeGreaterThanOrEqual(100);
+  });
+
+  it('lays a connected cross road and four driveways', () => {
+    const scene = new THREE.Scene();
+    const world = createWorld(scene, { effects: false });
+    const cross = scene.getObjectByName('yard-cross-road') as THREE.Mesh;
+    expect(cross).toBeTruthy();
+    expect(cross.scale.x).toBeCloseTo(102);
+    expect(cross.position.z).toBeCloseTo(-2);
+    for (const sx of [20, 46, 76, 92]) {
+      const spur = scene.getObjectByName(`yard-spur-${sx}`) as THREE.Mesh;
+      expect(spur).toBeTruthy();
+      expect(spur.position.x).toBeCloseTo(sx);
+      expect(spur.scale.x).toBeCloseTo(36);
+      expect(spur.position.z).toBeCloseTo(-20);
+    }
+    expect(scene.getObjectByName('yard-apron')).toBeTruthy();
+    world.dispose();
+  });
+
+  it('builds a real gable: opposite slopes, ridge above eaves, filled ends', () => {
+    const scene = new THREE.Scene();
+    const world = createWorld(scene, { effects: false });
+    const left = scene.getObjectByName('barn-roof-left') as THREE.Mesh;
+    const right = scene.getObjectByName('barn-roof-right') as THREE.Mesh;
+    const ridge = scene.getObjectByName('barn-roof-ridge') as THREE.Mesh;
+    const front = scene.getObjectByName('barn-roof-gable-front') as THREE.Mesh;
+    const back = scene.getObjectByName('barn-roof-gable-back') as THREE.Mesh;
+    expect(left && right && ridge && front && back).toBeTruthy();
+    expect(left.rotation.z).toBeGreaterThan(0.3);
+    expect(right.rotation.z).toBeLessThan(-0.3);
+    expect(left.rotation.z).toBeCloseTo(-right.rotation.z);
+    expect(ridge.position.y).toBeGreaterThan(left.position.y);
+    expect(ridge.position.y).toBeGreaterThan(right.position.y);
+    expect((front.geometry as THREE.BufferGeometry).getAttribute('position').count).toBe(3);
+    expect((back.geometry as THREE.BufferGeometry).getAttribute('position').count).toBe(3);
+    for (const name of ['house-roof-ridge', 'cowbarn-roof-ridge', 'greenhouse-roof-ridge']) {
+      expect(scene.getObjectByName(name)).toBeTruthy();
+    }
+    world.dispose();
+    expect(scene.getObjectByName('barn-roof-ridge')).toBeUndefined();
   });
 });
