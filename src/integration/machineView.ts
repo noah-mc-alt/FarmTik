@@ -16,6 +16,8 @@ interface MachineVisual {
   last: Vec3;
   distance: number;
   kind: MachineKind;
+  id: string;
+  modelName: FarmModelName;
   usingBlender: boolean;
 }
 
@@ -53,7 +55,11 @@ const LAMP_POSITION: Record<MachineKind, [number, number, number]> = {
   yardRobot: [0, 2.05, 0.3],
 };
 
-export function createMachineView(scene: THREE.Scene, models?: FarmModels | null): MachineView {
+export function createMachineView(
+  scene: THREE.Scene,
+  models?: FarmModels | null,
+  modelFor?: (machineId: string) => FarmModelName | undefined
+): MachineView {
   const root = new THREE.Group();
   root.name = 'farmtik-machines';
   scene.add(root);
@@ -196,7 +202,7 @@ export function createMachineView(scene: THREE.Scene, models?: FarmModels | null
   function applyVisual(visual: MachineVisual): void {
     visual.root.clear();
     if (models?.ready) {
-      const clone = models.spawn(MODEL_FOR[visual.kind]);
+      const clone = models.spawn(visual.modelName);
       visual.root.add(clone);
       const rolling: THREE.Mesh[] = [];
       clone.traverse((object) => {
@@ -217,7 +223,7 @@ export function createMachineView(scene: THREE.Scene, models?: FarmModels | null
     visual.root.add(visual.lampMesh);
   }
 
-  function build(kind: MachineKind, at: Vec3): MachineVisual {
+  function build(kind: MachineKind, at: Vec3, id: string, modelName: FarmModelName): MachineVisual {
     const group = new THREE.Group();
     group.name = `machine:${kind}`;
     const lamp = new THREE.MeshStandardMaterial({
@@ -236,6 +242,8 @@ export function createMachineView(scene: THREE.Scene, models?: FarmModels | null
       last: { ...at },
       distance: 0,
       kind,
+      id,
+      modelName,
       usingBlender: false,
     };
     applyVisual(visual);
@@ -249,10 +257,14 @@ export function createMachineView(scene: THREE.Scene, models?: FarmModels | null
       for (const machine of snapshot.machines) {
         present.add(machine.id);
         let visual = visuals.get(machine.id);
+        const requestedModel = modelFor?.(machine.id) ?? MODEL_FOR[machine.kind];
         if (!visual) {
-          visual = build(machine.kind, machine.position);
+          visual = build(machine.kind, machine.position, machine.id, requestedModel);
           visuals.set(machine.id, visual);
           root.add(visual.root);
+        } else if (visual.modelName !== requestedModel) {
+          visual.modelName = requestedModel;
+          applyVisual(visual);
         }
         if (models?.ready && !visual.usingBlender) applyVisual(visual);
 
