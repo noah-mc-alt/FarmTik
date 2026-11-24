@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { FieldSnapshot, GameSnapshot, Vec3 } from '../types';
 import type { FarmModels } from './blenderModels';
 import { fieldSignature, insideAnyField } from './fieldClearance';
-import { DEFAULT_YARD_PLAN } from '../world/types';
+import { DEFAULT_FIELD_LANES, DEFAULT_YARD_PLAN } from '../world/types';
 import {
   cowTexture,
   cropTexture,
@@ -183,12 +183,13 @@ export function createVideoLook(
   layer.name = 'farmtik-video-look';
   scene.add(layer);
 
-  // Pale gravel lanes form the regular grid seen in the stream.
-  const lanes: Array<[number, number, number, number]> = [
-    [2, 49, 3.6, 88], [50, 49, 3.6, 88], [98, 49, 3.6, 88],
-    [50, 10, 106, 3.6], [50, 48, 106, 3.6], [50, 86, 106, 3.6],
-    [50, 2, 106, 7],
-  ];
+  // Pale gravel lanes form the 8 m grid shared with terrain and vegetation.
+  const lanes: Array<[number, number, number, number]> = DEFAULT_FIELD_LANES.map((lane) => [
+    (lane.minX + lane.maxX) / 2,
+    (lane.minZ + lane.maxZ) / 2,
+    lane.maxX - lane.minX,
+    lane.maxZ - lane.minZ,
+  ]);
   for (const [x, z, w, d] of lanes) {
     const y = groundHeight(x, z);
     box(layer, roadMaterial, [x, y + 0.015, z], [w, 0.05, d], geometry, false);
@@ -426,7 +427,11 @@ export function createVideoLook(
       }
       originals.forEach((matrix, index) => {
         scratchPosition.setFromMatrixPosition(matrix);
-        const blocked = insideAnyField(scratchPosition.x, scratchPosition.z, snapshot.fields, 3);
+        const onLane = DEFAULT_FIELD_LANES.some((lane) =>
+          scratchPosition.x >= lane.minX - 3 && scratchPosition.x <= lane.maxX + 3
+          && scratchPosition.z >= lane.minZ - 3 && scratchPosition.z <= lane.maxZ + 3);
+        const blocked = onLane
+          || insideAnyField(scratchPosition.x, scratchPosition.z, snapshot.fields, 3);
         mesh.setMatrixAt(index, blocked ? hiddenMatrix : matrix);
       });
       mesh.instanceMatrix.needsUpdate = true;

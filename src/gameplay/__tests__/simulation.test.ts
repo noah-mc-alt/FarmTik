@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { DomainEvent, Vec3 } from '../../types';
 import type { FieldSeed } from '../types';
-import { createSimulation } from '../simulation';
+import { createSimulation, createDefaultFields, serpentinePath } from '../simulation';
 
 type Sim = ReturnType<typeof createSimulation>;
+
+/** Small, idle plots for tests that assume the original compact layout. */
+function smallFields(): FieldSeed[] {
+  return [
+    { id: 'field-a', name: 'A', crop: 'wheat', bounds: { x: 6, z: -8, width: 12, depth: 10 } },
+    { id: 'field-b', name: 'B', crop: 'corn', bounds: { x: 6, z: 10, width: 12, depth: 10 } },
+    { id: 'field-c', name: 'C', crop: 'grass', bounds: { x: -18, z: 10, width: 12, depth: 10 } },
+  ];
+}
 
 function run(sim: Sim, ticks: number): DomainEvent[] {
   const all: DomainEvent[] = [];
@@ -22,7 +31,7 @@ function statusOf(events: DomainEvent[], machineId: string, status: string): boo
 
 describe('createSimulation', () => {
   it('returns a versioned snapshot and plans the first job on tick one', () => {
-    const sim = createSimulation();
+    const sim = createSimulation({ fields: smallFields() });
     const first = sim.tick();
     expect(first.snapshot.version).toBe(1);
     expect(first.snapshot.simulatedAtMs).toBe(50);
@@ -112,7 +121,7 @@ describe('createSimulation', () => {
   });
 
   it('honours a manual assignment when autonomous planning is off', () => {
-    const sim = createSimulation({ autoPlan: false });
+    const sim = createSimulation({ autoPlan: false, fields: smallFields() });
     sim.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
     const routed = sim.tick();
     expect(routed.snapshot.machines.find((m) => m.id === 'tractor-1')?.status).toBe('routing');
@@ -139,6 +148,7 @@ describe('createSimulation', () => {
   it('resolves traffic into blocked and back into routing', () => {
     const sim = createSimulation({
       autoPlan: false,
+      fields: smallFields(),
       machines: [
         { id: 'm-a', kind: 'tractor', position: { x: 0, y: 0, z: 0 } },
         { id: 'm-b', kind: 'seeder', position: { x: 1, y: 0, z: 0 } },
@@ -176,6 +186,7 @@ describe('createSimulation', () => {
 
   it('adds a field at runtime, plans it and drives it through the full chain', () => {
     const sim = createSimulation({
+      fields: [smallFields()[0]],
       fieldTimings: {
         germinationMs: 100,
         growthMs: { wheat: 100, corn: 100, grass: 100 },
@@ -281,7 +292,7 @@ describe('createSimulation', () => {
     const events: DomainEvent[] = [];
     const workPositions: Vec3[] = [];
     let firstWorkingTick = -1;
-    for (let tick = 1; tick <= 1100; tick += 1) {
+    for (let tick = 1; tick <= 1400; tick += 1) {
       const result = sim.tick();
       events.push(...result.events);
       const machine = result.snapshot.machines[0];
@@ -309,12 +320,54 @@ describe('createSimulation', () => {
       (e.payload as { to: string }).to === 'cultivated')).toBe(true);
   });
 
+  it('ships four 60x50 fields with 12-18 serpentine passes', () => {
+    const seeds = createDefaultFields();
+    expect(seeds.map((seed) => seed.id)).toEqual(['field-a', 'field-b', 'field-c', 'field-d']);
+    expect(seeds.every((seed) => seed.bounds.width === 60 && seed.bounds.depth === 50)).toBe(true);
+    expect(seeds[0]).toMatchObject({ name: 'Nord-Weizen', crop: 'wheat', bounds: { x: -66, z: 14 }, stage: 'ready', progress: 0.9 });
+    expect(seeds[1]).toMatchObject({ name: 'Ost-Mais', crop: 'corn', bounds: { x: 2, z: 14 }, stage: 'idle' });
+    expect(seeds[2]).toMatchObject({ name: 'West-Gras', crop: 'grass', bounds: { x: -66, z: 78 }, stage: 'growing', progress: 0.5 });
+    expect(seeds[3]).toMatchObject({ name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 2, z: 78 }, stage: 'idle' });
+
+    const fields = createSimulation().getSnapshot().fields;
+    expect(fields).toHaveLength(4);
+    expect(fields.every((field) => field.bounds.width === 60 && field.bounds.depth === 50)).toBe(true);
+
+    const path = serpentinePath(seeds[1].bounds);
+    expect(path.length / 2).toBeGreaterThanOrEqual(12);
+    expect(path.length / 2).toBeLessThanOrEqual(18);
+    expect(path.every((p) => p.x >= 2 && p.x <= 62 && p.z >= 14 && p.z <= 64)).toBe(true);
+  });
+
+  it('reaches a 60x50 field from the yard and changes serpentine section', () => {
+    const sim = createSimulation({
+      tickMs: 50,
+      fields: [{ id: 'big', name: 'Big', crop: 'corn', bounds: { x: 2, z: 14, width: 60, depth: 50 } }],
+      machines: [{ id: 'tractor-big', kind: 'tractor', position: { x: 46, y: 0, z: -6 } }],
+      autoPlan: false,
+      machine: { speedUnitsPerMs: 0.0075, lowFuelThreshold: 1, routeFuelPerMs: 0.0005, workFuelPerMs: 0.0005 },
+    });
+    sim.dispatch({ type: 'machine.assign', machineId: 'tractor-big', fieldId: 'big', job: 'cultivate' });
+    const rows = new Set<number>();
+    let firstWorkingTick = -1;
+    for (let tick = 1; tick <= 400; tick += 1) {
+      const machine = sim.tick().snapshot.machines[0];
+      if (machine.status === 'working') {
+        if (firstWorkingTick < 0) firstWorkingTick = tick;
+        rows.add(Math.round(machine.position.z));
+      }
+    }
+    expect(firstWorkingTick).toBeGreaterThan(0);
+    expect(firstWorkingTick).toBeLessThan(300);
+    expect(rows.size).toBeGreaterThanOrEqual(2);
+  });
+
   it('applies viewer delivery and boost commands', () => {
-    const plain = createSimulation({ autoPlan: false });
+    const plain = createSimulation({ autoPlan: false, fields: smallFields() });
     plain.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });
     plain.tick();
 
-    const boosted = createSimulation({ autoPlan: false });
+    const boosted = createSimulation({ autoPlan: false, fields: smallFields() });
     boosted.dispatch({ type: 'viewer.effect', viewerId: 'viewer-1', effect: 'delivery' });
     boosted.dispatch({ type: 'viewer.effect', viewerId: 'viewer-1', effect: 'boost' });
     boosted.dispatch({ type: 'machine.assign', machineId: 'tractor-1', fieldId: 'field-a', job: 'cultivate' });

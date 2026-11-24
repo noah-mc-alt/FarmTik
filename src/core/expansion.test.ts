@@ -50,8 +50,16 @@ describe('expansion contracts', () => {
       'field', 'silo', 'field', 'silo', 'yard', 'field',
     ]);
     expect(DEFAULT_EXPANSION_GOALS[0].plan).toEqual({
-      name: 'Feld 5 · Weizen', crop: 'wheat', width: 40, depth: 30,
-      anchor: { x: 6, y: 0, z: 94 },
+      name: 'Feld 5 · Weizen', crop: 'wheat', width: 60, depth: 50,
+      anchor: { x: -66, y: 0, z: 142 },
+    });
+    expect(DEFAULT_EXPANSION_GOALS[2].plan).toEqual({
+      name: 'Feld 6 · Mais', crop: 'corn', width: 60, depth: 50,
+      anchor: { x: 2, y: 0, z: 142 },
+    });
+    expect(DEFAULT_EXPANSION_GOALS[5].plan).toEqual({
+      name: 'Feld 7 · Gras', crop: 'grass', width: 60, depth: 50,
+      anchor: { x: -66, y: 0, z: 206 },
     });
     expect(DEFAULT_EXPANSION_GOALS[1].plan).toEqual({
       name: 'Bunkersilo 2', crop: 'wheat', capacity: 200,
@@ -132,7 +140,7 @@ describe('goal completion and payouts', () => {
       goals: [goal({
         target: 2,
         expansion: 'field',
-        plan: { name: 'Neues Feld', crop: 'corn', width: 40, depth: 30, anchor: { x: 6, y: 0, z: 94 } },
+        plan: { name: 'Neues Feld', crop: 'corn', width: 60, depth: 50, anchor: { x: 2, y: 0, z: 142 } },
       })],
       now: () => 1234,
     });
@@ -149,7 +157,7 @@ describe('goal completion and payouts', () => {
     expect(after.fields).toHaveLength(1);
     expect(after.fields[0]).toMatchObject({
       id: 'field-g1', name: 'Neues Feld', crop: 'corn', stage: 'idle', progress: 0,
-      bounds: { x: 6, z: 94, width: 40, depth: 30 },
+      bounds: { x: 2, z: 142, width: 60, depth: 50 },
     });
     expect(completed).toHaveBeenCalledTimes(1);
     expect(completed.mock.calls[0][0]).toMatchObject({ goalId: 'g1', rewardCredits: 50, expansion: 'field' });
@@ -207,7 +215,7 @@ describe('persistence', () => {
     const created = vi.fn();
     bus.on('expansion.created', created);
     const goals = [
-      goal({ id: 'gf', target: 2, expansion: 'field', plan: { name: 'F5', crop: 'wheat', width: 40, depth: 30, anchor: { x: 6, y: 0, z: 94 } } }),
+      goal({ id: 'gf', target: 2, expansion: 'field', plan: { name: 'F5', crop: 'wheat', width: 60, depth: 50, anchor: { x: -66, y: 0, z: 142 } } }),
       goal({ id: 'gs', target: 2, expansion: 'silo', plan: { name: 'S2', crop: 'wheat', capacity: 200, position: { x: -30, y: 0, z: -14 } } }),
     ];
     const first = createExpansionSystem(bus, { storage, goals });
@@ -260,7 +268,7 @@ describe('persistence', () => {
     }));
     const system = createExpansionSystem(new EventBus(), {
       storage,
-      goals: [goal({ target: 1, expansion: 'field', plan: { name: 'F6', crop: 'corn', width: 40, depth: 30, anchor: { x: 0, y: 0, z: 0 } } })],
+      goals: [goal({ target: 1, expansion: 'field', plan: { name: 'F6', crop: 'corn', width: 60, depth: 50, anchor: { x: 0, y: 0, z: 0 } } })],
     });
     system.applyViewerEvent(viewer());
     const fields = system.getSnapshot().fields;
@@ -275,6 +283,82 @@ describe('persistence', () => {
     );
     expect(overlaps).toBe(false);
     system.dispose();
+  });
+});
+
+describe('field layout v2 (60x50)', () => {
+  const FIELD_AREA = { minX: -72, maxX: 68, minZ: 10, maxZ: 262 };
+  const BASE_FIELDS: FieldSnapshot[] = [
+    { x: -66, z: 14 }, { x: 2, z: 14 }, { x: -66, z: 78 }, { x: 2, z: 78 },
+  ].map((corner, index) => ({
+    id: `base-${index}`,
+    name: `Basis ${index + 1}`,
+    stage: 'idle',
+    progress: 0,
+    crop: 'wheat' as CropKind,
+    bounds: { x: corner.x, z: corner.z, width: 60, depth: 50 },
+  }));
+
+  const overlaps = (a: FieldSnapshot['bounds'], b: FieldSnapshot['bounds']): boolean =>
+    !(
+      a.x + a.width <= b.x || b.x + b.width <= a.x ||
+      a.z + a.depth <= b.z || b.z + b.depth <= a.z
+    );
+
+  it('aligns every expansion field to 60x50 without overlap and inside the field area', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('farmtik.expansion.v1', JSON.stringify({
+      version: 1,
+      stage: 1,
+      goals: [],
+      fields: BASE_FIELDS,
+      silos: [],
+      completedGoalIds: [],
+    }));
+    const system = createExpansionSystem(new EventBus(), { storage });
+    for (let i = 0; i < 400; i += 1) system.applyViewerEvent(viewer('chat', `v${i}`));
+
+    const expansionFields = system.getSnapshot().fields.filter((field) => field.id.startsWith('field-goal-'));
+    expect(expansionFields.map((field) => field.id)).toEqual([
+      'field-goal-1', 'field-goal-3', 'field-goal-6',
+    ]);
+    for (const field of expansionFields) {
+      expect(field.bounds.width).toBe(60);
+      expect(field.bounds.depth).toBe(50);
+      expect(field.bounds.x).toBeGreaterThanOrEqual(FIELD_AREA.minX);
+      expect(field.bounds.x + field.bounds.width).toBeLessThanOrEqual(FIELD_AREA.maxX);
+      expect(field.bounds.z).toBeGreaterThanOrEqual(FIELD_AREA.minZ);
+      expect(field.bounds.z + field.bounds.depth).toBeLessThanOrEqual(FIELD_AREA.maxZ);
+      for (const base of BASE_FIELDS) expect(overlaps(field.bounds, base.bounds)).toBe(false);
+    }
+    for (let i = 0; i < expansionFields.length; i += 1) {
+      for (let j = i + 1; j < expansionFields.length; j += 1) {
+        expect(overlaps(expansionFields[i]!.bounds, expansionFields[j]!.bounds)).toBe(false);
+      }
+    }
+    system.dispose();
+  });
+
+  it('does not duplicate fields after create, restore and more events', () => {
+    const storage = new MemoryStorage();
+    const system = createExpansionSystem(new EventBus(), { storage });
+    for (let i = 0; i < 400; i += 1) system.applyViewerEvent(viewer('chat', `v${i}`));
+    const first = system.getSnapshot();
+    expect(first.fields).toHaveLength(3);
+    expect(new Set(first.fields.map((field) => field.id)).size).toBe(3);
+    system.dispose();
+
+    const bus = new EventBus();
+    const created = vi.fn();
+    bus.on('expansion.created', created);
+    const restored = createExpansionSystem(bus, { storage });
+    expect(restored.getSnapshot().fields).toEqual(first.fields);
+    for (let i = 0; i < 25; i += 1) restored.applyViewerEvent(viewer('gift', `after-${i}`));
+    const after = restored.getSnapshot();
+    expect(after.fields.map((field) => field.id)).toEqual(first.fields.map((field) => field.id));
+    expect(new Set(after.fields.map((field) => field.id)).size).toBe(3);
+    expect(created).not.toHaveBeenCalled();
+    restored.dispose();
   });
 });
 

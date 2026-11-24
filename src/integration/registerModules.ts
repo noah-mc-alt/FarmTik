@@ -16,6 +16,7 @@ import type {
 import type { FarmTikApp, FarmTikContext } from '../core/app';
 import { createExpansionSystem } from '../core/expansion';
 import {
+  createDefaultFields,
   createSimulation,
   DEFAULT_ECONOMY,
   type FieldSeed,
@@ -31,13 +32,8 @@ import { modelForJoin } from './machineModels';
 import { createVideoLook } from './videoLook';
 import { createStreamOverlay } from './streamOverlay';
 
-/** Field grid aligned with the pale gravel lanes of the reference video. */
-const VIDEO_FIELDS: FieldSeed[] = [
-  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 6, z: 14, width: 40, depth: 30 }, stage: 'ready', progress: 0.9 },
-  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 56, z: 14, width: 40, depth: 30 }, stage: 'idle' },
-  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 6, z: 54, width: 40, depth: 30 }, stage: 'growing', progress: 0.5 },
-  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 56, z: 54, width: 40, depth: 30 }, stage: 'idle' },
-];
+/** The 60x50 field plan comes from the gameplay module, shared with all agents. */
+const VIDEO_FIELDS: FieldSeed[] = createDefaultFields();
 
 const YARD_CENTER: Vec3 = {
   x: (DEFAULT_YARD_PLAN.bounds.minX + DEFAULT_YARD_PLAN.bounds.maxX) / 2,
@@ -107,7 +103,7 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const viewHeight = 112;
+      const viewHeight = 300;
       const camera = new THREE.OrthographicCamera(
         (-viewHeight * width) / height / 2,
         (viewHeight * width) / height / 2,
@@ -116,8 +112,8 @@ export function registerModules(app: FarmTikApp): void {
         0.5,
         900
       );
-      camera.position.set(40, 120, 72);
-      camera.lookAt(30, 0, 10);
+      camera.position.set(10, 225, 250);
+      camera.lookAt(10, 0, 95);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -130,9 +126,9 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(30, 0, 10);
-      controls.minZoom = 0.5;
-      controls.maxZoom = 3.2;
+      controls.target.set(10, 0, 95);
+      controls.minZoom = 0.4;
+      controls.maxZoom = 4.5;
       controls.maxPolarAngle = Math.PI * 0.42;
       controls.update();
 

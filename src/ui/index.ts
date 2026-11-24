@@ -22,6 +22,7 @@ import { createLiveBoard } from './components/live';
 import {
   createFieldsPanel,
   createMachinesPanel,
+  createSilosPanel,
   createStatsPanel,
 } from './components/panels';
 import { createSettings } from './components/settings';
@@ -141,6 +142,7 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
   const live = createLiveBoard(sendEffect);
   const fields = createFieldsPanel(assign);
   const machines = createMachinesPanel();
+  const silos = createSilosPanel();
   const stats = createStatsPanel();
   const expansion = createExpansionPanel();
   const settings = createSettings(shell, setPaused, sendEffect);
@@ -148,7 +150,7 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
 
   const layout = el('main', { class: 'ft-layout' }, [
     el('div', { class: 'ft-col ft-col--main' }, [createWebcam(), live.el]),
-    el('div', { class: 'ft-col ft-col--side' }, [expansion.el, fields.el, machines.el, stats.el]),
+    el('div', { class: 'ft-col ft-col--side' }, [expansion.el, fields.el, silos.el, machines.el, stats.el]),
   ]);
   shell.append(hud.el, layout, settings.backdrop, settings.panel, overlays.el);
 
@@ -167,6 +169,7 @@ export function createUI(root: HTMLElement, store: GameStateStore): GameUI {
     if (disposed) return;
     expansion.update(snapshot);
     fields.updateExpansion(snapshot.fields);
+    silos.update(snapshot.silos);
   }
 
   function pushGoalEvent(event: { label: string; expansion: ExpansionKind }): void {

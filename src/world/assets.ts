@@ -20,6 +20,9 @@ export interface WorldAssets {
   grass: THREE.MeshStandardMaterial;
   crop: THREE.MeshStandardMaterial;
   cropHead: THREE.MeshStandardMaterial;
+  cropLeaf: THREE.MeshStandardMaterial;
+  cropCob: THREE.MeshStandardMaterial;
+  mownGrass: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
   gravel: THREE.MeshStandardMaterial;
   hazardYellow: THREE.MeshStandardMaterial;
@@ -34,6 +37,9 @@ export interface WorldAssets {
   unitBox: THREE.BoxGeometry;
   stalk: THREE.CylinderGeometry;
   head: THREE.ConeGeometry;
+  leaf: THREE.ConeGeometry;
+  cob: THREE.CylinderGeometry;
+  mowCircle: THREE.CircleGeometry;
   bale: THREE.CylinderGeometry;
   treeTrunk: THREE.CylinderGeometry;
   treeCrown: THREE.IcosahedronGeometry;
@@ -86,6 +92,13 @@ export function createAssets(): WorldAssets {
     grass: mat(standard(0x6f9a4b)),
     crop: mat(standard(0xffffff, 0.9)),
     cropHead: mat(standard(0xffffff, 0.85)),
+    cropLeaf: mat(new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide,
+    })),
+    cropCob: mat(standard(0xffffff, 0.85)),
+    mownGrass: mat(new THREE.MeshStandardMaterial({
+      color: 0xbdd39a, roughness: 1, side: THREE.DoubleSide,
+    })),
     concrete: mat(standard(0xb5b2a6, 0.95)),
     gravel: mat(standard(0xa8a396, 1)),
     hazardYellow: mat(standard(0xf0c33f, 0.7)),
@@ -104,6 +117,9 @@ export function createAssets(): WorldAssets {
     unitBox: geo(new THREE.BoxGeometry(1, 1, 1)),
     stalk: geo(new THREE.CylinderGeometry(0.035, 0.055, 1, 5, 1)),
     head: geo(new THREE.ConeGeometry(0.12, 1, 6)),
+    leaf: geo(new THREE.ConeGeometry(0.22, 1, 4)),
+    cob: geo(new THREE.CylinderGeometry(0.09, 0.12, 1, 6)),
+    mowCircle: geo(new THREE.CircleGeometry(1, 24)),
     bale: geo(new THREE.CylinderGeometry(0.42, 0.42, 0.75, 10)),
     treeTrunk: geo(new THREE.CylinderGeometry(0.18, 0.26, 1, 6)),
     treeCrown: geo(new THREE.IcosahedronGeometry(1, 1)),

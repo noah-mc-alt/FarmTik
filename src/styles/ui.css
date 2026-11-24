@@ -1161,6 +1161,10 @@ body {
   font-size: 13px;
 }
 
+.ft-ui.ft-ui--compact .ft-hud {
+  max-width: min(420px, 100%);
+}
+
 .ft-ui.ft-compact .ft-card__head,
 .ft-ui.ft-compact .ft-card__body,
 .ft-ui.ft-compact .ft-card__foot {
@@ -1346,9 +1350,24 @@ body {
     padding: 8px;
   }
 
+  .ft-layout {
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .ft-col {
+    gap: 10px;
+  }
+
   .ft-hud {
     padding: 12px;
     gap: 10px;
+  }
+
+  .ft-ui.ft-ui--compact .ft-hud__metrics {
+    flex: 1 1 100%;
+    order: 3;
+    justify-content: stretch;
   }
 
   .ft-hud__metrics {

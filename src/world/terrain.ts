@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import type { WorldAssets } from './assets';
 import { noise2D } from './random';
-import type { WorldLayout } from './types';
+import { DEFAULT_FIELD_LANES, YARD_ENTRANCE_X } from './types';
+import type { Rect2D, WorldLayout } from './types';
 
 export interface Terrain {
   object: THREE.Group;
@@ -15,18 +16,31 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
+/** Outside distance to a minimal-corner rectangle; zero while inside it. */
+function rectDistance(x: number, z: number, rect: Rect2D): number {
+  const dx = Math.max(rect.minX - x, 0, x - rect.maxX);
+  const dz = Math.max(rect.minZ - z, 0, z - rect.maxZ);
+  return Math.hypot(dx, dz);
+}
+
+function insideRect(x: number, z: number, rect: Rect2D, margin: number): boolean {
+  return x >= rect.minX - margin && x <= rect.maxX + margin
+    && z >= rect.minZ - margin && z <= rect.maxZ + margin;
+}
+
 export function createGroundHeight(layout: WorldLayout): (x: number, z: number) => number {
-  const { yard, mainRoadZ, roadWidth } = layout;
+  const { yard } = layout;
+  const lanes = layout.lanes ?? DEFAULT_FIELD_LANES;
   return (x: number, z: number): number => {
     const yardDistance = Math.hypot((x - yard.x) / (yard.width / 2), (z - yard.z) / (yard.depth / 2));
     const yardFlatten = clamp01((yardDistance - 0.85) / 0.55);
     const insideFields = x > layout.fieldArea.minX - 2 && x < layout.fieldArea.maxX + 2
       && z > layout.fieldArea.minZ - 2 && z < layout.fieldArea.maxZ + 2;
-    const roadDistance = (Math.abs(z - mainRoadZ) - roadWidth / 2) / 4;
-    const spurDistance = (Math.abs(x) - roadWidth / 2) / 3;
-    const spurZ = z < mainRoadZ && z > mainRoadZ - 14;
-    const roadFlatten = spurZ ? clamp01(Math.min(roadDistance, spurDistance)) : clamp01(roadDistance);
-    const flatten = insideFields ? 0 : Math.min(yardFlatten, roadFlatten);
+    const roadDistance = lanes.reduce(
+      (nearest, lane) => Math.min(nearest, rectDistance(x, z, lane) / 4),
+      Infinity
+    );
+    const flatten = insideFields ? 0 : Math.min(yardFlatten, clamp01(roadDistance));
     const rolling = 0.22 * Math.sin(x * 0.045) * Math.cos(z * 0.05)
       + 0.1 * Math.sin((x + z) * 0.08)
       + 0.06 * noise2D(x * 0.2, z * 0.2);
@@ -50,6 +64,7 @@ export function createTerrain(assets: WorldAssets, layout: WorldLayout): Terrain
   const yardColor = new THREE.Color(0x9d8b6c);
   const roadColor = new THREE.Color(0x9d978a);
   const color = new THREE.Color();
+  const lanes = layout.lanes ?? DEFAULT_FIELD_LANES;
 
   for (let i = 0; i < positions.count; i += 1) {
     const x = positions.getX(i);
@@ -59,11 +74,7 @@ export function createTerrain(assets: WorldAssets, layout: WorldLayout): Terrain
     color.copy(grass).lerp(grassAlt, variation * 0.7);
     const yardDistance = Math.hypot((x - layout.yard.x) / (layout.yard.width / 2), (z - layout.yard.z) / (layout.yard.depth / 2));
     if (yardDistance < 1.05) color.lerp(yardColor, 0.85 - yardDistance * 0.3);
-    if (Math.abs(z - layout.mainRoadZ) < layout.roadWidth / 2 + 0.6) {
-      color.lerp(roadColor, 0.9);
-    } else if (Math.abs(x) < layout.roadWidth / 2 + 0.6 && z < layout.mainRoadZ && z > layout.mainRoadZ - 14) {
-      color.lerp(roadColor, 0.9);
-    }
+    if (lanes.some((lane) => insideRect(x, z, lane, 0.6))) color.lerp(roadColor, 0.9);
     colors[i * 3] = color.r;
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
@@ -78,17 +89,20 @@ export function createTerrain(assets: WorldAssets, layout: WorldLayout): Terrain
   ground.receiveShadow = true;
   group.add(ground);
 
+  const mainLane = lanes.length > 0
+    ? lanes.reduce((widest, lane) => (lane.maxX - lane.minX > widest.maxX - widest.minX ? lane : widest))
+    : { minX: -100, maxX: 120, minZ: layout.mainRoadZ - layout.roadWidth / 2, maxZ: layout.mainRoadZ + layout.roadWidth / 2 };
   const mainRoad = new THREE.Mesh(assets.unitBox, assets.road);
   mainRoad.name = 'main-road';
-  mainRoad.position.set(0, 0.045, layout.mainRoadZ);
-  mainRoad.scale.set(size - 8, 0.09, layout.roadWidth);
+  mainRoad.position.set((mainLane.minX + mainLane.maxX) / 2, 0.045, layout.mainRoadZ);
+  mainRoad.scale.set(mainLane.maxX - mainLane.minX, 0.09, layout.roadWidth);
   mainRoad.receiveShadow = true;
   group.add(mainRoad);
 
   const entrance = new THREE.Mesh(assets.unitBox, assets.road);
   entrance.name = 'yard-entrance';
-  entrance.position.set(0, 0.045, layout.mainRoadZ - 7);
-  entrance.scale.set(layout.roadWidth, 0.09, 14);
+  entrance.position.set(YARD_ENTRANCE_X, 0.045, layout.mainRoadZ - 2);
+  entrance.scale.set(layout.roadWidth, 0.09, 4);
   entrance.receiveShadow = true;
   group.add(entrance);
 
