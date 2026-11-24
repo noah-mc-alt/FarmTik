@@ -4,7 +4,8 @@ import type {
   GameCommand,
   GameSnapshot,
   MachineStatusChangedPayload,
-  TikTokInboundEvent
+  TikTokInboundEvent,
+  Vec3,
 } from '../types';
 
 /**
@@ -22,6 +23,7 @@ export interface GameEventMap {
   'game.pauseChanged': { paused: boolean };
   'game.persistenceError': { operation: 'load' | 'save'; reason: string };
   'world.ready': { sceneReady: true };
+  'world.effectRequested': { kind: 'boost' | 'delivery' | 'confetti' | 'dust' | 'harvest'; at?: Vec3 };
   'core.error': { source: string; message: string };
   [type: string]: unknown;
 }

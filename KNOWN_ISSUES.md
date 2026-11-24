@@ -1,10 +1,18 @@
 # FarmTik – Known Issues
 
-## Active
+## Active (accepted limitations, not build blockers)
 
-- Initial codebase is not yet scaffolded; build, Electron package and TikTok bridge verification are pending M0 implementations.
+- TikTok LIVE is intentionally `disconnected` until a real WebSocket URL is configured; no demo feed is simulated. The UI labels this honestly.
+- Traffic is deterministic yielding on the XZ plane without pathfinding or collision physics; parked/offline machines are not obstacles. An autonomous re-plan can override a manual job assignment.
+- `GameSnapshot` has no per-job progress field; progress bars show field stages only. Extending the public contract needs Boss review.
+- World visuals have no weather, LOD or real-GPU FPS measurement; particle pool is capped at 512 and vegetation at 5000 plants per field.
+- The production bundle is ~576 kB (Three.js) and Vite emits a chunk-size warning. This is expected for a single-page 3D app.
+- The Electron installer is unsigned (no signing certificate configured); Windows may show a SmartScreen warning.
 
-## Resolved
+## Resolved during integration
 
-- None.
-
+- Empty browser scene despite a green build: factory modules did not satisfy Atlas' `register()` auto-discovery. Fixed by an explicit composition root in `src/integration/registerModules.ts`.
+- No visible vehicles: gameplay was headless and the world had no machine meshes. Added procedural snapshot-driven machine meshes in `src/integration/machineView.ts`.
+- 3D world completely hidden by the opaque dashboard background. Fixed in `src/integration/overlay.css` (transparent shell, narrower desktop columns).
+- `npm run build` failed before Atlas delivered `src/main.ts`; today's integrated build passes, including Bramble's `tests/validate-build.mjs`.
+- `electron/main.cjs` missing; the Electron shell exists and `npm run electron:build` produced `release/FarmTik Setup 0.1.0.exe`.

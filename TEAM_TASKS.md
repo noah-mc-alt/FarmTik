@@ -40,3 +40,7 @@
 - Deliver: Vitest smoke suite, build verification script, release checklist, known-issues workflow.
 - Starts after the initial repository skeleton is present.
 
+## Delivery status (2026-11-24)
+
+All five first work packages were delivered on their feature branches, reviewed and merged into `develop` without conflicts. The integration gap between factory-style module exports and Atlas' `register()` discovery was closed by the Boss in `src/integration/`; see `INTEGRATION_LOG.md` and `DECISIONS.md`.
+

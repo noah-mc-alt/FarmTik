@@ -68,7 +68,6 @@ export interface CreateAppOptions {
 }
 
 type ModuleKind = 'world' | 'gameplay' | 'ui';
-type Registration = (ctx: FarmTikContext) => unknown;
 
 function makeRoot(host: HTMLElement, id: string, cssText: string): HTMLElement {
   let element = host.ownerDocument.getElementById(id);
@@ -92,23 +91,9 @@ function resolveRoots(): { viewport: HTMLElement; uiRoot: HTMLElement } {
   };
 }
 
-function extractRegistration(module: unknown): Registration | null {
-  if (typeof module !== 'object' || module === null) return null;
-  const record = module as Record<string, unknown>;
-  const fallback = record.default;
-  const candidate =
-    record.register ??
-    (typeof fallback === 'object' && fallback !== null
-      ? (fallback as Record<string, unknown>).register
-      : undefined) ??
-    fallback;
-  return typeof candidate === 'function' ? (candidate as Registration) : null;
-}
 
-function isModuleWithId(value: unknown): value is { id: string } {
-  return typeof value === 'object' && value !== null &&
-    typeof (value as Record<string, unknown>).id === 'string';
-}
+
+
 
 /**
  * Composition root. World, gameplay and UI are registered through this API;
@@ -225,37 +210,7 @@ export function createFarmTikApp(options: CreateAppOptions = {}): FarmTikApp {
       resizeListener = () => resizeCurrentWorlds();
       roots.viewport.ownerDocument.defaultView?.addEventListener('resize', resizeListener);
 
-      // Optional auto-discovery. Missing files are simply absent globs, so the
-      // build is green before the other teams deliver their entry modules.
-      const groups: Array<[ModuleKind, Record<string, () => Promise<unknown>>]> = [
-        ['world', import.meta.glob('../world/index.ts')],
-        ['gameplay', import.meta.glob('../gameplay/index.ts')],
-        ['gameplay', import.meta.glob('../machines/index.ts')],
-        ['ui', import.meta.glob('../ui/index.ts')]
-      ];
-      for (const [kind, loaders] of groups) {
-        for (const load of Object.values(loaders)) {
-          try {
-            const module = await load();
-            const registration = extractRegistration(module);
-            if (!registration) {
-              bus.emit('core.error', {
-                source: 'discovery',
-                message: `module for ${kind} has no register() export`
-              });
-              continue;
-            }
-            const result = registration(context);
-            if (isModuleWithId(result)) {
-              if (kind === 'world') add(worlds, result as WorldModule, kind);
-              else if (kind === 'gameplay') add(gameplay, result as GameplayModule, kind);
-              else add(uis, result as UiModule, kind);
-            }
-          } catch (error) {
-            bus.emit('core.error', { source: 'discovery', message: String(error) });
-          }
-        }
-      }
+      // Modules are registered explicitly before start() by src/main.ts.
 
       for (const module of worlds) module.init(context);
       for (const module of gameplay) module.init(context);

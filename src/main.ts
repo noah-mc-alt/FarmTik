@@ -1,4 +1,6 @@
 import { createFarmTikApp, type FarmTikApp } from './core/app';
+import { registerModules } from './integration/registerModules';
+import './integration/overlay.css';
 
 function reportBootError(error: unknown): void {
   const message = `FarmTik konnte nicht gestartet werden: ${String(error)}`;
@@ -14,9 +16,11 @@ function reportBootError(error: unknown): void {
 
 function bootstrap(): void {
   const app: FarmTikApp = createFarmTikApp();
-  // Public registration surface for Panko, Miso and Clover. Their entry modules
-  // are discovered automatically; explicit registration also works at any time.
+  // Public registration surface for tools and future modules; the delivered
+  // packages are wired explicitly by registerModules().
   (globalThis as typeof globalThis & { FarmTik?: FarmTikApp }).FarmTik = app;
+  // Boss integration: wire world, gameplay and UI before the loop starts.
+  registerModules(app);
   app.start().catch(reportBootError);
 }
 
