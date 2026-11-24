@@ -4,4 +4,11 @@
 |---|---|---|---|
 | 2026-11-24 | Empty local workspace audited; private `noah-mc-alt/FarmTik` remote created | GitHub repository query | pass |
 | 2026-11-24 | M0 contracts and team ownership recorded | documentation review | pass |
-
+| 2026-11-24 | Five feature branches merged into `develop` (engine, world, gameplay, UI, testing) | `git merge --no-ff`, no conflicts; five merge commits | pass |
+| 2026-11-24 | First integrated check: type-check, 62 tests, production build | `npx tsc --noEmit`, `npm test`, `npm run build` | pass |
+| 2026-11-24 | Browser boot showed empty scene: delivered modules export factories, not Atlas' expected `register()` | DOM inspection: no canvas, no `.ft-ui`, no registered modules | defect found |
+| 2026-11-24 | Explicit composition root added (`src/integration/registerModules.ts`); removed dead auto-discovery | canvas 1280x720, `.ft-ui` present, simulation ticking | pass |
+| 2026-11-24 | Procedural machine meshes added (`src/integration/machineView.ts`) so simulation state is visible in the world | scene graph and screenshot: vehicles visible and moving | pass |
+| 2026-11-24 | Opaque dashboard background made transparent and side columns narrowed (`src/integration/overlay.css`) | screenshot: 3D world visible, panels readable | pass |
+| 2026-11-24 | End-to-end interaction test: field job button, pause/resume, error and unhandled-command listeners | command reached simulation, loop froze/resumed, 0 errors, 0 unhandled | pass |
+| 2026-11-24 | Final integrated verification incl. Bramble's build validator | tsc 0, 62 tests green, validator `OK`, dev server HTTP 200 | pass |

@@ -1,0 +1,27 @@
+/* Boss-owned overlay tuning: let the 3D world be the visible centrepiece. */
+.ft-ui {
+  background: transparent !important;
+}
+
+@media (min-width: 981px) {
+  .ft-ui {
+    height: 100vh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .ft-layout {
+    grid-template-columns: minmax(240px, 18vw) minmax(260px, 20vw) !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ft-col {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
