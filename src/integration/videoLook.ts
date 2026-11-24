@@ -1,0 +1,340 @@
+/**
+ * Boss-owned "video look": applies the sampled reference palette and procedural
+ * textures to the existing world, then adds the missing yard props.
+ */
+import * as THREE from 'three';
+import type { FieldSnapshot, GameSnapshot, Vec3 } from '../types';
+import {
+  cowTexture,
+  cropTexture,
+  grassTexture,
+  roadTexture,
+  roofTexture,
+  siloTexture,
+  soilTexture,
+  wallTexture,
+} from './videoTextures';
+
+export interface WorldMarker {
+  id: string;
+  label: string;
+  position: Vec3;
+}
+
+export interface VideoLook {
+  update(snapshot: GameSnapshot, dtSeconds: number): void;
+  markers(snapshot: GameSnapshot): WorldMarker[];
+  dispose(): void;
+}
+
+const TEXTURE_COLORS: Record<number, 'road' | 'roof' | 'silo' | 'wall' | 'soil'> = {
+  0x9b9689: 'road',
+  0x8c3f31: 'roof',
+  0xb9c0c4: 'silo',
+  0x9a6b42: 'wall',
+  0x5d4630: 'soil',
+  0x6b543a: 'soil',
+  0x4a3524: 'soil',
+};
+
+function box(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  position: [number, number, number],
+  scale: [number, number, number],
+  geometry: THREE.BoxGeometry,
+  castShadow = true
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  mesh.scale.set(...scale);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+export function createVideoLook(
+  scene: THREE.Scene,
+  worldRoot: THREE.Group,
+  groundHeight: (x: number, z: number) => number
+): VideoLook {
+  const maps = [
+    grassTexture(), cropTexture(), soilTexture(), roadTexture(),
+    roofTexture(), siloTexture(), wallTexture(), cowTexture(),
+  ];
+  const [
+    grassMap, cropMap, soilMap, roadMap, roofMap, siloMap, wallMap, cowMap,
+  ] = maps;
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const plane = new THREE.PlaneGeometry(1, 1);
+  geometries.push(geometry, plane);
+
+  const standard = (map: THREE.Texture, color = 0xffffff): THREE.MeshStandardMaterial => {
+    const value = new THREE.MeshStandardMaterial({
+      color, map, roughness: 0.92, metalness: 0.02,
+      polygonOffset: true, polygonOffsetFactor: -2,
+    });
+    materials.push(value);
+    return value;
+  };
+  const roadMaterial = standard(roadMap);
+  const roofMaterial = standard(roofMap);
+  const siloMaterial = standard(siloMap);
+  const wallMaterial = standard(wallMap);
+  const soilMaterial = standard(soilMap);
+  const grassMaterial = standard(grassMap);
+  const cropMaterial = standard(cropMap);
+  const whiteMaterial = new THREE.MeshBasicMaterial({ color: 0xf5f4ea });
+  const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x5a3026, roughness: 0.8 });
+  const blueMaterial = new THREE.MeshStandardMaterial({ color: 0x2b7fc4, roughness: 0.5 });
+  const creamMaterial = new THREE.MeshStandardMaterial({ color: 0xe4dcc3, roughness: 0.9 });
+  const cowMaterial = standard(cowMap);
+  materials.push(whiteMaterial, darkMaterial, blueMaterial, creamMaterial);
+
+  // Re-skin the existing procedural world with video-matched maps.
+  const replacements = new Map<THREE.Material, THREE.Material>();
+  worldRoot.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    if (object.parent?.name === 'world-terrain') {
+      const terrain = object.material as THREE.MeshStandardMaterial;
+      terrain.vertexColors = false;
+      terrain.color.setHex(0xffffff);
+      terrain.map = grassMap;
+      terrain.roughness = 1;
+      terrain.needsUpdate = true;
+    }
+    const source = object.material;
+    if (!source || Array.isArray(source)) return;
+    const mat = source as THREE.MeshStandardMaterial;
+    if (!mat.color) return;
+    const kind = TEXTURE_COLORS[mat.color.getHex()];
+    if (!kind) return;
+    let target: THREE.Material | undefined;
+    if (kind === 'road') target = roadMaterial;
+    if (kind === 'roof') target = roofMaterial;
+    if (kind === 'silo') target = siloMaterial;
+    if (kind === 'wall') target = wallMaterial;
+    if (kind === 'soil') target = soilMaterial;
+    if (target) {
+      replacements.set(source, target);
+      object.material = target;
+    }
+  });
+  worldRoot.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const replaced = replacements.get(object.material as THREE.Material);
+    if (replaced) object.material = replaced;
+  });
+
+  const layer = new THREE.Group();
+  layer.name = 'farmtik-video-look';
+  scene.add(layer);
+
+  // Pale gravel lanes form the regular grid seen in the stream.
+  const lanes: Array<[number, number, number, number]> = [
+    [4, 39, 3.2, 70], [28, 39, 3.2, 70], [52, 39, 3.2, 70], [-20, 39, 3.2, 70],
+    [16, 8, 112, 3.2], [16, 28, 112, 3.2], [16, 48, 112, 3.2], [16, 68, 112, 3.2],
+    [16, 2, 112, 6],
+  ];
+  for (const [x, z, w, d] of lanes) {
+    const y = groundHeight(x, z);
+    box(layer, roadMaterial, [x, y + 0.015, z], [w, 0.05, d], geometry, false);
+    if (w > d) {
+      for (const side of [-1, 1]) {
+        box(layer, whiteMaterial, [x, y + 0.055, z + side * d / 2], [w, 0.04, 0.12], geometry, false);
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        box(layer, whiteMaterial, [x + side * w / 2, y + 0.055, z], [0.12, 0.04, d], geometry, false);
+      }
+    }
+  }
+
+  // Field texture planes follow the live snapshot stages.
+  const fieldPlanes = new Map<string, THREE.Mesh>();
+  const materialForStage: Record<string, THREE.MeshStandardMaterial> = {
+    idle: grassMaterial,
+    cultivated: soilMaterial,
+    seeded: soilMaterial,
+    growing: grassMaterial,
+    ready: cropMaterial,
+    harvested: soilMaterial,
+  };
+
+  // Windmill.
+  const mill = new THREE.Group();
+  mill.name = 'video-windmill';
+  const millX = 64;
+  const millZ = -8;
+  mill.position.set(millX, groundHeight(millX, millZ), millZ);
+  box(mill, creamMaterial, [0, 6, 0], [3.4, 12, 3.4], geometry);
+  const millCap = new THREE.Mesh(new THREE.ConeGeometry(2.5, 2.4, 4), roofMaterial);
+  millCap.position.set(0, 13, 0);
+  millCap.rotation.y = Math.PI / 4;
+  millCap.castShadow = true;
+  mill.add(millCap);
+  geometries.push(millCap.geometry);
+  const blades = new THREE.Group();
+  blades.position.set(0, 12.4, 2.1);
+  for (let i = 0; i < 4; i += 1) {
+    const blade = box(blades, whiteMaterial, [0, 3.2, 0], [0.6, 6.4, 0.16], geometry);
+    blade.rotation.z = (i * Math.PI) / 2;
+    blade.position.set(Math.sin((i * Math.PI) / 2) * 3.2, Math.cos((i * Math.PI) / 2) * 3.2, 0);
+  }
+  mill.add(blades);
+  layer.add(mill);
+
+  // Open cattle barn with a row of black-and-white cows.
+  const barn = new THREE.Group();
+  barn.name = 'video-cow-barn';
+  const barnX = 44;
+  const barnZ = -8;
+  barn.position.set(barnX, groundHeight(barnX, barnZ), barnZ);
+  box(barn, wallMaterial, [0, 0.1, 0], [24, 0.2, 8], geometry, false);
+  box(barn, roofMaterial, [0, 4.6, -1.2], [25, 0.5, 6.4], geometry);
+  for (const x of [-11, -5.5, 0, 5.5, 11]) {
+    box(barn, darkMaterial, [x, 2.3, -3.8], [0.35, 4.4, 0.35], geometry);
+    box(barn, darkMaterial, [x, 2.3, 3.8], [0.35, 4.4, 0.35], geometry);
+  }
+  box(barn, darkMaterial, [0, 1.25, 3.6], [23, 0.25, 0.35], geometry);
+  for (let i = 0; i < 9; i += 1) {
+    const cow = new THREE.Group();
+    const cx = -9.5 + i * 2.35;
+    cow.position.set(cx, 0.65, 4.5);
+    box(cow, cowMaterial, [0, 0, 0], [1.5, 0.85, 0.72], geometry);
+    box(cow, cowMaterial, [0, 0.18, 0.6], [0.55, 0.55, 0.5], geometry);
+    for (const dx of [-0.5, 0.5]) {
+      for (const dz of [-0.22, 0.22]) {
+        box(cow, darkMaterial, [dx, -0.55, dz], [0.16, 0.6, 0.16], geometry, false);
+      }
+    }
+    barn.add(cow);
+  }
+  layer.add(barn);
+
+  // Small red-roofed shed and a cream silo, matching the video farmyard.
+  const shed = new THREE.Group();
+  const shedX = 20;
+  const shedZ = -12;
+  shed.position.set(shedX, groundHeight(shedX, shedZ), shedZ);
+  box(shed, creamMaterial, [0, 1.8, 0], [11, 3.6, 8], geometry);
+  box(shed, roofMaterial, [0, 4.1, 0], [12.5, 0.6, 9], geometry);
+  box(shed, darkMaterial, [0, 1.6, 4.1], [2.6, 3, 0.2], geometry, false);
+  layer.add(shed);
+  const silo = new THREE.Group();
+  const siloX = 30;
+  const siloZ = -14;
+  silo.position.set(siloX, groundHeight(siloX, siloZ), siloZ);
+  const siloBodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 9, 16), siloMaterial);
+  siloBodyMesh.position.y = 4.5;
+  siloBodyMesh.castShadow = true;
+  silo.add(siloBodyMesh);
+  geometries.push(siloBodyMesh.geometry);
+  const siloCap = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.2, 16), roofMaterial);
+  siloCap.position.y = 10.1;
+  siloCap.castShadow = true;
+  silo.add(siloCap);
+  geometries.push(siloCap.geometry);
+  layer.add(silo);
+
+  // Blue utility truck beside the yard.
+  const truck = new THREE.Group();
+  const truckX = 52;
+  const truckZ = -3;
+  truck.position.set(truckX, groundHeight(truckX, truckZ), truckZ);
+  box(truck, blueMaterial, [0, 0.9, 0], [3.4, 1.1, 1.7], geometry);
+  box(truck, blueMaterial, [-0.9, 1.8, 0], [1.5, 1, 1.5], geometry);
+  box(truck, siloMaterial, [-0.9, 1.85, 0.78], [1.1, 0.5, 0.08], geometry, false);
+  for (const dx of [-1.1, 1.1]) {
+    for (const dz of [-0.85, 0.85]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.26, 12), darkMaterial);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(dx, 0.45, dz);
+      wheel.castShadow = true;
+      truck.add(wheel);
+      geometries.push(wheel.geometry);
+    }
+  }
+  layer.add(truck);
+
+  function syncField(field: FieldSnapshot): void {
+    let planeMesh = fieldPlanes.get(field.id);
+    if (!planeMesh) {
+      planeMesh = new THREE.Mesh(plane, materialForStage[field.stage] ?? grassMaterial);
+      planeMesh.rotation.x = -Math.PI / 2;
+      planeMesh.receiveShadow = true;
+      planeMesh.name = `video-field-${field.id}`;
+      layer.add(planeMesh);
+      fieldPlanes.set(field.id, planeMesh);
+    }
+    const cx = field.bounds.x + field.bounds.width / 2;
+    const cz = field.bounds.z + field.bounds.depth / 2;
+    planeMesh.position.set(cx, groundHeight(cx, cz) + 0.23, cz);
+    planeMesh.scale.set(field.bounds.width, field.bounds.depth, 1);
+    planeMesh.material = materialForStage[field.stage] ?? grassMaterial;
+  }
+
+  return {
+    update(snapshot, dtSeconds) {
+      blades.rotation.z += Math.min(dtSeconds, 0.1) * 0.55;
+      for (const field of snapshot.fields) syncField(field);
+      for (const [id, mesh] of fieldPlanes) {
+        if (!snapshot.fields.some((field) => field.id === id)) {
+          mesh.removeFromParent();
+          fieldPlanes.delete(id);
+        }
+      }
+      // Keep the underlying stage plot in the matching video colour too.
+      worldRoot.traverse((object) => {
+        if (!(object instanceof THREE.Mesh) || object.name !== 'plot') return;
+        const fieldId = object.parent?.name.replace('field-', '') ?? '';
+        const field = snapshot.fields.find((entry) => entry.id === fieldId);
+        if (!field) return;
+        const color = field.stage === 'ready' ? 0xe2ba45
+          : field.stage === 'idle' || field.stage === 'growing' ? 0x8bd742
+            : 0x6b4a2c;
+        (object.material as THREE.MeshStandardMaterial).color.setHex(color);
+      });
+    },
+    markers(snapshot) {
+      const result: WorldMarker[] = [
+        { id: 'mill', label: 'Mühle', position: { x: millX, y: 14, z: millZ } },
+        { id: 'barn', label: 'Kuhstall', position: { x: barnX, y: 6, z: barnZ } },
+        { id: 'shed', label: 'Scheune', position: { x: shedX, y: 7, z: shedZ } },
+        { id: 'silo', label: 'Silo 50 %', position: { x: siloX, y: 12, z: siloZ } },
+        { id: 'truck', label: 'Hoftraktor', position: { x: truckX, y: 3, z: truckZ } },
+      ];
+      for (const field of snapshot.fields) {
+        result.push({
+          id: `field-${field.id}`,
+          label: `${field.name} · ${Math.round(field.progress * 100)} %`,
+          position: {
+            x: field.bounds.x + field.bounds.width / 2,
+            y: 2.5,
+            z: field.bounds.z + field.bounds.depth / 2,
+          },
+        });
+      }
+      for (const machine of snapshot.machines) {
+        result.push({
+          id: `machine-${machine.id}`,
+          label: `@${machine.id.replace(/-1$/, '')} · ${machine.status}`,
+          position: { x: machine.position.x, y: 3.4, z: machine.position.z },
+        });
+      }
+      return result;
+    },
+    dispose() {
+      for (const mesh of fieldPlanes.values()) mesh.removeFromParent();
+      fieldPlanes.clear();
+      layer.removeFromParent();
+      for (const g of geometries) g.dispose();
+      for (const m of materials) m.dispose();
+      for (const map of maps) map.dispose();
+    },
+  };
+}

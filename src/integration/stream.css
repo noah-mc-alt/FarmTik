@@ -1,0 +1,173 @@
+/* Boss-owned stream skin: reference-video colours and world labels. */
+.ftv {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.ftv-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: linear-gradient(90deg, #c8222d 0%, #e33b32 55%, #a91c27 100%);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  color: #fff8e8;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+
+.ftv-brand {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.ftv-goal {
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+
+.ftv-viewers {
+  position: absolute;
+  top: 54px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 118px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #ffe06a, #f5c22f);
+  border: 2px solid #fff3bd;
+  border-radius: 8px;
+  color: #35280a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ftv-viewers__title {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.ftv-viewers__count {
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.ftv-prompt {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 8px 22px;
+  background: linear-gradient(90deg, #2f8f3a, #51b94c);
+  border: 2px solid #bdf0a8;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.ftv-event {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  background: rgba(12, 30, 18, 0.86);
+  border: 1px solid rgba(155, 224, 123, 0.45);
+  border-radius: 6px;
+  color: #eafbe0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ftv-labels {
+  position: absolute;
+  inset: 0;
+}
+
+.ftv-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 7px;
+  background: rgba(9, 22, 14, 0.82);
+  border: 1px solid rgba(180, 240, 150, 0.5);
+  border-radius: 4px;
+  color: #f2ffe8;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Make Clover's panels read like the white/green stream cards. */
+.ftv ~ .ft-layout .ft-card,
+.ft-ui .ft-card {
+  background: rgba(248, 251, 244, 0.92);
+  color: #1d2e21;
+  border-color: rgba(33, 92, 48, 0.25);
+}
+
+.ft-ui .ft-card__head {
+  background: linear-gradient(90deg, #3f9c46, #63bb52);
+  color: #fff;
+}
+
+.ft-ui .ft-card__title {
+  color: #fff;
+}
+
+.ft-ui .ft-hud {
+  margin-top: 44px;
+}
+
+.ft-ui .ft-webcam {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  width: 120px;
+  max-height: 96px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  z-index: 6;
+}
+
+.ft-ui .ft-webcam__frame {
+  min-height: 70px;
+}
+
+.ft-ui .ft-webcam__title,
+.ft-ui .ft-webcam__hint {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .ftv-prompt {
+    font-size: 11px;
+    white-space: normal;
+    width: 88%;
+    text-align: center;
+  }
+
+  .ft-ui .ft-webcam {
+    position: static;
+    width: auto;
+    transform: none;
+  }
+}

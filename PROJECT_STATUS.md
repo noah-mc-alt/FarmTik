@@ -1,8 +1,8 @@
 # FarmTik – Project Status
 
-**Updated:** 2026-11-24 15:20 Europe/Berlin
-**Milestone:** M0 – playable vertical slice, integrated
-**Health:** All five work packages merged into `develop`; build, tests and browser run verified
+**Updated:** 2026-11-24 15:53 Europe/Berlin
+**Milestone:** M0 – playable vertical slice, video-matched look integrated
+**Health:** All five work packages merged; browser build, tests and Windows installer verified
 
 ## Product goal
 
@@ -34,6 +34,9 @@ All five worked in isolated worktrees with disjoint file ownership; no merge con
 
 - `src/integration/registerModules.ts`: explicit registration of world, gameplay and UI with `window.FarmTik` before `app.start()`. Replaces Atlas' auto-discovery, which found no `register()` export in the delivered factory modules and therefore produced an empty scene.
 - `src/integration/machineView.ts`: procedural, snapshot-driven meshes for all five machine kinds (chassis, cabin, wheels, implements, status lamp). Closes the gap between Miso's headless simulation and Panko's world, which contains no vehicle meshes.
+- `src/integration/videoTextures.ts` + `videoLook.ts`: canvas-generated grass, crop, soil, gravel, roof, silo, wall and cow-hide maps derived from the supplied reference video, plus the field grid, gravel lanes, red-roofed shed, silo, windmill, open cattle barn with black-and-white cows and the blue yard truck.
+- `src/integration/streamOverlay.ts` + `stream.css`: stream-style red banner, yellow viewers card, green chat prompt, event strip and projected in-world labels, matched to the reference.
+- Camera switched to a steep orthographic top-down view; the simulation now starts with a six-field grid aligned to the gravel lanes.
 - `src/integration/overlay.css`: transparent UI shell and narrower desktop side columns so the 3D world is the visible centrepiece; narrow-screen behaviour left to Clover's responsive rules.
 - `src/core/app.ts`: removed dead auto-discovery code; `src/core/events.ts`: added the typed `world.effectRequested` boundary event.
 

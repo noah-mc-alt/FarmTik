@@ -8,6 +8,8 @@
 - World visuals have no weather, LOD or real-GPU FPS measurement; particle pool is capped at 512 and vegetation at 5000 plants per field.
 - The production bundle is ~576 kB (Three.js) and Vite emits a chunk-size warning. This is expected for a single-page 3D app.
 - The Electron installer is unsigned (no signing certificate configured); Windows may show a SmartScreen warning.
+- The video-matched look is stylized/low-poly, not photorealistic: the reference streamer's real webcam feed and TikTok viewer names cannot be recreated without a real connection, so those areas stay honest placeholders.
+- Side panels cover part of the farm at desktop width; the world is fully visible once the panels are scrolled or the window is widened.
 
 ## Resolved during integration
 

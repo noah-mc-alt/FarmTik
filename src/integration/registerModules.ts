@@ -11,10 +11,22 @@ import type {
   Vec3,
 } from '../types';
 import type { FarmTikApp, FarmTikContext } from '../core/app';
-import { createSimulation } from '../gameplay';
+import { createSimulation, type FieldSeed } from '../gameplay';
 import { createUI } from '../ui';
 import { createWorld, type WorldEffectKind, type WorldHandle } from '../world';
 import { createMachineView } from './machineView';
+import { createVideoLook } from './videoLook';
+import { createStreamOverlay } from './streamOverlay';
+
+/** Field grid aligned with the pale gravel lanes of the reference video. */
+const VIDEO_FIELDS: FieldSeed[] = [
+  { id: 'field-a', name: 'Nord-Weizen', crop: 'wheat', bounds: { x: 8, z: 12, width: 18, depth: 14 }, stage: 'ready', progress: 0.9 },
+  { id: 'field-b', name: 'Ost-Mais', crop: 'corn', bounds: { x: 30, z: 12, width: 18, depth: 14 }, stage: 'idle' },
+  { id: 'field-c', name: 'Süd-Weizen', crop: 'wheat', bounds: { x: 8, z: 30, width: 18, depth: 14 }, stage: 'growing', progress: 0.5 },
+  { id: 'field-d', name: 'Süd-Gras', crop: 'grass', bounds: { x: 30, z: 30, width: 18, depth: 14 }, stage: 'idle' },
+  { id: 'field-e', name: 'West-Weizen', crop: 'wheat', bounds: { x: 8, z: 50, width: 18, depth: 14 }, stage: 'ready', progress: 0.8 },
+  { id: 'field-f', name: 'West-Mais', crop: 'corn', bounds: { x: 30, z: 50, width: 18, depth: 14 }, stage: 'idle' },
+];
 
 function toConnectionStatus(state: string): 'disconnected' | 'degraded' | 'connected' {
   if (state === 'connected') return 'connected';
@@ -35,8 +47,17 @@ export function registerModules(app: FarmTikApp): void {
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9ec4d8);
-      const camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 700);
-      camera.position.set(72, 54, 82);
+      const viewHeight = 100;
+      const camera = new THREE.OrthographicCamera(
+        (-viewHeight * width) / height / 2,
+        (viewHeight * width) / height / 2,
+        viewHeight / 2,
+        -viewHeight / 2,
+        0.5,
+        900
+      );
+      camera.position.set(44, 112, 70);
+      camera.lookAt(12, 0, 14);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
@@ -49,10 +70,10 @@ export function registerModules(app: FarmTikApp): void {
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(8, 0, 10);
-      controls.minDistance = 18;
-      controls.maxDistance = 260;
-      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.target.set(12, 0, 14);
+      controls.minZoom = 0.5;
+      controls.maxZoom = 3.2;
+      controls.maxPolarAngle = Math.PI * 0.42;
       controls.update();
 
       world = createWorld(scene, {
@@ -63,6 +84,8 @@ export function registerModules(app: FarmTikApp): void {
         onReady: () => ctx.bus.emit('world.ready', { sceneReady: true }),
       });
       const machines = createMachineView(scene);
+      const videoLook = createVideoLook(scene, world.root, (x, z) => world?.getGroundHeight(x, z) ?? 0);
+      const streamOverlay = createStreamOverlay(ctx.uiRoot);
 
       const offEffects = ctx.bus.on('world.effectRequested', (payload) => {
         const request = payload as { kind: WorldEffectKind; at?: Vec3 };
@@ -76,18 +99,25 @@ export function registerModules(app: FarmTikApp): void {
         controls.update();
         const snapshot = ctx.store.getSnapshot();
         world?.update(snapshot, dt);
+        videoLook.update(snapshot, dt);
         machines.update(snapshot, (x, z) => world?.getGroundHeight(x, z) ?? 0, dt);
+        streamOverlay.update(snapshot, videoLook.markers(snapshot), camera, viewport);
         renderer.render(scene, camera);
       };
       this.resize = (w: number, h: number) => {
         const safeW = Math.max(1, w);
         const safeH = Math.max(1, h);
-        camera.aspect = safeW / safeH;
+        camera.left = (-viewHeight * safeW) / safeH / 2;
+        camera.right = (viewHeight * safeW) / safeH / 2;
+        camera.top = viewHeight / 2;
+        camera.bottom = -viewHeight / 2;
         camera.updateProjectionMatrix();
         renderer.setSize(safeW, safeH);
       };
       this.dispose = () => {
         offEffects();
+        streamOverlay.dispose();
+        videoLook.dispose();
         machines.dispose();
         world?.dispose();
         world = null;
@@ -105,7 +135,7 @@ export function registerModules(app: FarmTikApp): void {
       const simulation = createSimulation({
         tickMs: ctx.loop.stepMs,
         credits: persisted.credits,
-        ...(persisted.fields.length > 0 ? { fields: persisted.fields } : {}),
+        ...(persisted.fields.length > 0 ? { fields: persisted.fields } : { fields: VIDEO_FIELDS }),
         ...(persisted.machines.length > 0 ? { machines: persisted.machines } : {}),
       });
 
