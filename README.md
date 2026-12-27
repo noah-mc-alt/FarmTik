@@ -10,7 +10,13 @@ FarmTik is an early-stage farming simulation prototype for the browser and deskt
 
 The screenshots below show the current in-development interface and farm world.
 
-<!-- Screenshots will be added to docs/images in the next commit. -->
+### Farm world
+
+![FarmTik farm world](docs/Bild_2026-12-27_223027477.png)
+
+### Settings interface
+
+![FarmTik settings interface](docs/Bild_2026-12-27_223036282.png)
 
 ## What FarmTik is aiming to do
 
@@ -98,7 +104,8 @@ The roadmap will evolve as the prototype is tested and refined.
 - [x] Establish the browser and Electron project foundation.
 - [x] Connect the initial world, gameplay systems and interface.
 - [x] Add an initial field-work and autonomous machinery loop.
-- [ ] Add screenshots and a short gameplay demonstration.
+- [x] Add initial screenshots of the farm world and settings interface.
+- [ ] Add a short gameplay demonstration.
 - [ ] Improve machine navigation, traffic behaviour and job progress reporting.
 - [ ] Configure and test a real TikTok LIVE WebSocket connection.
 - [ ] Continue performance testing on a range of hardware.
