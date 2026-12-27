@@ -87,6 +87,7 @@ The desktop build is generated in the `release/` directory.
 
 - [Project status](PROJECT_STATUS.md) — milestone, implemented work, verification notes and known risks.
 - [Architecture](ARCHITECTURE.md) — module boundaries, public contracts and integration events.
+- [Contributing](CONTRIBUTING.md) — how to report bugs and propose changes.
 
 ## Roadmap
 
@@ -103,13 +104,7 @@ The roadmap will evolve as the prototype is tested and refined.
 
 ## Contributing
 
-FarmTik is currently maintained by its creator. Feedback, bug reports and focused suggestions are welcome.
-
-- Check the [open issues](../../issues) before reporting a duplicate.
-- When reporting a bug, include steps to reproduce it, expected behaviour and actual behaviour.
-- For feature suggestions, explain the use case and how it would improve the simulation.
-
-Pull requests may be opened for discussion. Please keep changes focused and describe how they were tested.
+FarmTik is currently maintained by its creator. Feedback, bug reports and focused suggestions are welcome. Read the [contribution guide](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
