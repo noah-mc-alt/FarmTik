@@ -14,9 +14,6 @@ The screenshots below show the current in-development interface and farm world.
 
 ![FarmTik farm world](docs/Bild_2026-12-27_223027477.png)
 
-### Settings interface
-
-![FarmTik settings interface](docs/Bild_2026-12-27_223036282.png)
 
 ## What FarmTik is aiming to do
 
@@ -104,7 +101,7 @@ The roadmap will evolve as the prototype is tested and refined.
 - [x] Establish the browser and Electron project foundation.
 - [x] Connect the initial world, gameplay systems and interface.
 - [x] Add an initial field-work and autonomous machinery loop.
-- [x] Add initial screenshots of the farm world and settings interface.
+- [x] Add an initial screenshot of the farm world.
 - [ ] Add a short gameplay demonstration.
 - [ ] Improve machine navigation, traffic behaviour and job progress reporting.
 - [ ] Configure and test a real TikTok LIVE WebSocket connection.
