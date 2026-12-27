@@ -6,10 +6,11 @@ FarmTik is an early-stage farming simulation prototype for the browser and deskt
 
 > **Project status:** Early development / vertical-slice foundation. The core experience is being built and tested; some integrations are not connected yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current implementation status and known limitations.
 
-<!-- Add screenshots or a short demo here when they are ready.
-Suggested:
-![FarmTik world preview](docs/images/farmtik-world.png)
--->
+## Screenshots
+
+The screenshots below show the current in-development interface and farm world.
+
+<!-- Screenshots will be added to docs/images in the next commit. -->
 
 ## What FarmTik is aiming to do
 
@@ -88,6 +89,7 @@ The desktop build is generated in the `release/` directory.
 - [Project status](PROJECT_STATUS.md) — milestone, implemented work, verification notes and known risks.
 - [Architecture](ARCHITECTURE.md) — module boundaries, public contracts and integration events.
 - [Contributing](CONTRIBUTING.md) — how to report bugs and propose changes.
+- [MIT License](LICENSE) — terms for using, modifying and distributing the project.
 
 ## Roadmap
 
@@ -108,7 +110,7 @@ FarmTik is currently maintained by its creator. Feedback, bug reports and focuse
 
 ## License
 
-No license has been selected for this repository yet. Until a license is added, the project should not be assumed to grant permission to reuse, modify or redistribute its code.
+This project is released under the [MIT License](LICENSE).
 
 ---
 
